@@ -31,7 +31,7 @@ Rep(irrep::Irrep) = Rep(irrep.algebra, Dict{Irrep, Int}(irrep => 1))
 
 # Construct from pairs of irreps and multiplicities
 function Rep(algebra::LieAlgebra, pairs::Pair{Irrep, Int}...)
-    Rep(algebra, Dict(pairs...))
+    Rep(algebra, Dict{Irrep, Int}(pairs...))
 end
 
 # Display
@@ -66,13 +66,15 @@ function Base.:+(rep1::Rep, rep2::Rep)
             components[irrep] = mult
         end
     end
-    
+    filter!(p -> p.second != 0, components)
+
     return Rep(rep1.algebra, components)
 end
 
 # Scalar multiplication
 function Base.:*(n::Int, rep::Rep)
-    components = Dict(irrep => n * mult for (irrep, mult) in rep.components)
+    T = valtype(rep.components)
+    components = Dict{Irrep, T}(irrep => n * mult for (irrep, mult) in rep.components if n * mult != 0)
     return Rep(rep.algebra, components)
 end
 
@@ -95,7 +97,17 @@ Compute the dimension of a (possibly reducible) representation.
 This is the sum of dimensions of all component irreps, weighted by their multiplicities.
 """
 function dimension(rep::Rep)
-    return sum(dimension(irrep) * mult for (irrep, mult) in rep.components)
+    T = valtype(rep.components)
+    T === Int || return sum(big(dimension(irrep)) * mult for (irrep, mult) in rep.components; init = big(0))
+    # Accumulate with overflow checks; fall back to BigInt if Int overflows.
+    s = zero(Int)
+    for (irrep, mult) in rep.components
+        p, o1 = Base.mul_with_overflow(dimension(irrep), Int(mult))
+        s2, o2 = Base.add_with_overflow(s, p)
+        (o1 || o2) && return sum(big(dimension(ir)) * m for (ir, m) in rep.components; init = big(0))
+        s = s2
+    end
+    return s
 end
 
 """
@@ -158,11 +170,16 @@ function tensor_product(rep1::Rep, rep2::Rep)
 
     # Expand the character of the smaller side once, then apply Klimyk's formula
     # to every irrep of the other side.
-    if dimension(rep1) < dimension(rep2)
+    if big(dimension(rep1)) < big(dimension(rep2))
         rep1, rep2 = rep2, rep1
     end
     W, M = _rep_full_character(rep2)
     T = promote_type(valtype(rep1.components), valtype(rep2.components))
+    # Every output coefficient is bounded by Σ|n_i| · Σ|m(μ)|; widen the
+    # accumulator if Int could overflow.
+    bound = sum(x -> abs(big(x)), values(rep1.components); init = big(0)) *
+            sum(x -> abs(big(x)), M; init = big(0))
+    T = promote_type(T, _int_type_for(bound))
     X = Dict{Vector{Int}, T}(irrep.dynkin_labels => mult for (irrep, mult) in rep1.components)
     out = _virtual_times_character(ad, X, W, M)
     return _dict_to_rep(g, out)
@@ -171,13 +188,16 @@ end
 # All weights (merged) of a possibly reducible / virtual representation
 function _rep_full_character(rep::Rep)
     g = rep.algebra
+    chars = [(_full_character(g, irrep.dynkin_labels), mult)
+             for (irrep, mult) in rep.components if mult != 0]
+    # Merged multiplicities are bounded by Σ |mult| · max m(μ): widen if needed.
+    bound = sum(abs(big(mult)) * maximum(wm[2]; init = 0) for (wm, mult) in chars; init = big(0))
+    S = promote_type(valtype(rep.components), _int_type_for(bound))
     W = Vector{Vector{Int}}()
-    M = Vector{valtype(rep.components)}()
-    for (irrep, mult) in rep.components
-        mult == 0 && continue
-        w, m = _full_character(g, irrep.dynkin_labels)
+    M = Vector{S}()
+    for ((w, m), mult) in chars
         append!(W, w)
-        append!(M, m .* mult)
+        append!(M, S.(m) .* S(mult))
     end
     length(rep.components) > 1 ? _merge_weights(W, M) : (W, M)
 end

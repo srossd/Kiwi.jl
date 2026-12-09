@@ -202,7 +202,7 @@ function congruency_class(rep::Irrep)
             val2 = (sum_odd + (half_n - 1) * p[n-1] + half_n * p[n]) % 2
             return CongruencyClass(g, (val1, val2))
         else
-            # D_{2n+1}: 2(p_1 + p_3 + ... + p_{n-2}) + (n-1)*p_{n-1} + n*p_n
+            # D_{2n+1}: 2(p_1 + p_3 + ... + p_{n-2}) + (n-2)*p_{n-1} + n*p_n (mod 4)
             sum_odd = sum(p[i] for i in 1:2:(n-2)) # p_1 + p_3 + ... + p_{n-2}
             value = (2 * sum_odd + (n - 2) * p[n-1] + n * p[n]) % 4
             return CongruencyClass(g, value)
@@ -331,6 +331,7 @@ end
 # Global cache for irreps_up_to_dim results
 # Maps (algebra) => (maxDim, result_vector)
 const _IRREPS_CACHE = Dict{LieAlgebra, Tuple{Int, Vector{Irrep}}}()
+const _IRREPS_CACHE_LOCK = ReentrantLock()
 
 """
     irreps_up_to_dim(algebra::LieAlgebra, maxDim::Int; use_cache::Bool=true)
@@ -341,7 +342,8 @@ Uses breadth-first search starting from the trivial representation, incrementing
 Dynkin labels one at a time until the dimension exceeds `maxDim`.
 
 Results are cached, so if a larger `maxDim` has been computed for the same algebra,
-the cached result will be filtered instead of recomputing from scratch.
+the cached result will be filtered instead of recomputing from scratch.  The
+returned vector is always a fresh copy, so mutating it does not affect the cache.
 
 Set `use_cache=false` to disable caching and force recomputation.
 """
@@ -351,14 +353,15 @@ function irreps_up_to_dim(algebra::LieAlgebra, maxDim::Int; use_cache::Bool=true
     end
     
     # Check cache if enabled
-    if use_cache && haskey(_IRREPS_CACHE, algebra)
-        cached_maxDim, cached_result = _IRREPS_CACHE[algebra]
-        
-        # If we have a cached result with maxDim >= requested maxDim, filter it
-        if cached_maxDim >= maxDim
-            return filter(rep -> dimension(rep) <= maxDim, cached_result)
+    if use_cache
+        cached = lock(_IRREPS_CACHE_LOCK) do
+            get(_IRREPS_CACHE, algebra, nothing)
         end
-        # If we have a smaller cached result, we'll extend it below
+        # If we have a cached result with maxDim >= requested maxDim, filter it
+        if cached !== nothing && cached[1] >= maxDim
+            return filter(rep -> dimension(rep) <= maxDim, cached[2])
+        end
+        # If we have a smaller cached result, we recompute below
     end
     
     rank = lie_rank(algebra)
@@ -401,9 +404,11 @@ function irreps_up_to_dim(algebra::LieAlgebra, maxDim::Int; use_cache::Bool=true
     
     # Update cache if enabled
     if use_cache
-        # Only update cache if this is a larger maxDim than previously cached
-        if !haskey(_IRREPS_CACHE, algebra) || _IRREPS_CACHE[algebra][1] < maxDim
-            _IRREPS_CACHE[algebra] = (maxDim, result)
+        lock(_IRREPS_CACHE_LOCK) do
+            # Only update cache if this is a larger maxDim than previously cached
+            if !haskey(_IRREPS_CACHE, algebra) || _IRREPS_CACHE[algebra][1] < maxDim
+                _IRREPS_CACHE[algebra] = (maxDim, copy(result))
+            end
         end
     end
     
@@ -416,7 +421,9 @@ end
 Clear the cache for irreps_up_to_dim.
 """
 function clear_irreps_cache!()
-    empty!(_IRREPS_CACHE)
+    lock(_IRREPS_CACHE_LOCK) do
+        empty!(_IRREPS_CACHE)
+    end
     return nothing
 end
 

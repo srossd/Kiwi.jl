@@ -363,13 +363,20 @@ function _clear_intertwiner_cache!()
     lock(() -> empty!(_MEMO), _MEMO_LOCK)
 end
 
-# memoised results (fusion tensors, recoupling symbols); computed outside the lock
+# memoised results (fusion tensors, recoupling symbols); computed outside the lock.
+# The stored values are shared: public functions must hand out `_fresh` copies, so that
+# a caller mutating a returned array cannot corrupt the cache.
 function _memo(f, key)
     found = lock(() -> get(_MEMO, key, nothing), _MEMO_LOCK)
     found === nothing || return found
     val = f()
     lock(() -> get!(_MEMO, key, val), _MEMO_LOCK)
 end
+
+# copy of a (possibly nested) memoised value: arrays are copied, tuples recursed into
+_fresh(x::AbstractArray) = copy(x)
+_fresh(x::Union{Tuple, NamedTuple}) = map(_fresh, x)
+_fresh(x) = x
 
 """
     intertwiner(a, b, c; basis = :lowering, T = Float64) -> Intertwiner
@@ -417,20 +424,20 @@ function fusion_tensor(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, 
     if !normalized
         sparse && throw(ArgumentError("sparse = true is only available for normalized tensors"))
         return (C = _fusion_tensor(X), gram_a = _full_gram(X.Ma), gram_b = _full_gram(X.Mb),
-                gram_c = _full_gram(X.Mc), norms2 = X.norms2)
+                gram_c = _full_gram(X.Mc), norms2 = copy(X.norms2))
     end
     _isfloat(T) || throw(ArgumentError("normalized Clebsch–Gordan tensors need a floating-point type; " *
                                        "use normalized = false for exact or modular arithmetic"))
     if sparse
-        return _memo((:fusion_tensor_sparse, X)) do
+        return _fresh(_memo((:fusion_tensor_sparse, X)) do
             _fusion_tensor_sparse(X)
-        end::SparseMatrixCSC{T, Int}
+        end::SparseMatrixCSC{T, Int})
     end
     n = dimension(X.Ma) * dimension(X.Mb) * dimension(X.Mc) * X.N
     n > 10^7 && return _fusion_tensor(X)          # too large to keep
-    return _memo((:fusion_tensor, X)) do
+    return _fresh(_memo((:fusion_tensor, X)) do
         _fusion_tensor(X)
-    end::Array{T, 4}
+    end::Array{T, 4})
 end
 
 # visit every coefficient: f(i, j, k, μ, value)

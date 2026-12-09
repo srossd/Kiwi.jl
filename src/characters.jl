@@ -113,7 +113,7 @@ function _lazy_multiplicity(irrep::Irrep, w::Weight)
     # λ - x must be a non-negative integer combination of simple roots
     d = Rational{Int}.(transpose(ad.C)) \ Rational{Int}.(λ .- x)
     all(c -> isinteger(c) && c >= 0, d) || return 0
-    doms, mults = dominant_character(g, λ)
+    doms, mults = _dominant_character_cached(g, λ)
     i = findfirst(==(x), doms)
     return i === nothing ? 0 : mults[i]
 end
@@ -173,7 +173,7 @@ function character(rep::Irrep; lazy::Bool=false)
 
     g = rep.algebra
     ad = algebra_data(g)
-    doms, mults = dominant_character(g, rep.dynkin_labels)
+    doms, mults = _dominant_character_cached(g, rep.dynkin_labels)
     weights = char.weights
     sizehint!(weights, sum(d -> Int(_orbit_size(ad, d)), doms))
     for (μ, m) in zip(doms, mults)
@@ -391,6 +391,6 @@ dom_weights = dominant_weights(rep)
 """
 function dominant_weights(rep::Irrep)
     g = rep.algebra
-    doms, mults = dominant_character(g, rep.dynkin_labels)
+    doms, mults = _dominant_character_cached(g, rep.dynkin_labels)
     return Dict{Weight, Int}(Weight(g, μ) => m for (μ, m) in zip(doms, mults))
 end

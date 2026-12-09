@@ -24,6 +24,7 @@ export highest_weight
 export tensor_product, plethysm, symmetric_power, antisymmetric_power
 export character, dominant_weights, dominant_character
 export cosh_product, frobenius_schur_indicator, is_real
+export lattice_site_rep, lattice_decay_vacua, LatticeVacuum, coset_branching, coset_vacuum_count
 export weyl_reflection, simple_reflection, is_dominant, dynkin_labels, inner_product
 export reflect_to_dominant, weyl_orbit, weyl_group_order, simple_roots
 export longest_weyl_word
@@ -49,6 +50,7 @@ include("reducible.jl")
 include("symmetric.jl")
 include("plethysms.jl")
 include("cosh_product.jl")
+include("lattice_decay.jl")
 include("recoupling/linalg.jl")
 include("recoupling/modules.jl")
 include("recoupling/gelfand_tsetlin.jl")

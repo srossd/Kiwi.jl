@@ -378,9 +378,17 @@ const _DOMCHAR_LOCK = ReentrantLock()
 """
     dominant_character(g::LieAlgebra, λ::Vector{Int}) -> (doms, mults)
 
-Cached dominant weights and multiplicities of the irrep with Dynkin labels `λ`.
+Dominant weights and multiplicities of the irrep with Dynkin labels `λ`
+(computed once and cached).  The returned arrays are fresh copies, so callers
+may mutate them freely.
 """
 function dominant_character(g::LieAlgebra, λ::Vector{Int})
+    doms, mults = _dominant_character_cached(g, λ)
+    return map(copy, doms), copy(mults)
+end
+
+# Internal: returns the cached arrays themselves.  Callers must not mutate them.
+function _dominant_character_cached(g::LieAlgebra, λ::Vector{Int})
     key = (g, λ)
     r = lock(_DOMCHAR_LOCK) do
         get(_DOMCHAR_CACHE, key, nothing)
@@ -400,7 +408,7 @@ All weights (with multiplicity) of the irrep with Dynkin labels `λ`.
 """
 function _full_character(g::LieAlgebra, λ::Vector{Int})
     ad = algebra_data(g)
-    doms, mults = dominant_character(g, λ)
+    doms, mults = _dominant_character_cached(g, λ)
     W = Vector{Vector{Int}}()
     M = Vector{Int}()
     for (μ, m) in zip(doms, mults)

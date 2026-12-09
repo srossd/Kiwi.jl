@@ -87,9 +87,10 @@ using Kiwi
     
     @testset "F_4 Dimensions" begin
         @test dimension(Irrep(F_series(4), 0, 0, 0, 0)) == 1    # trivial
-        @test dimension(Irrep(F_series(4), 1, 0, 0, 0)) == 52   # fundamental
-        @test dimension(Irrep(F_series(4), 0, 0, 0, 1)) == 26
-        @test dimension(Irrep(F_series(4), 0, 1, 0, 0)) == 1274 # adjoint
+        @test dimension(Irrep(F_series(4), 1, 0, 0, 0)) == 52   # adjoint
+        @test dimension(Irrep(F_series(4), 0, 0, 0, 1)) == 26   # fundamental
+        @test dimension(Irrep(F_series(4), 0, 1, 0, 0)) == 1274
+        @test dimension(Irrep(F_series(4), 0, 0, 1, 0)) == 273
     end
     
     @testset "E Series Dimensions" begin

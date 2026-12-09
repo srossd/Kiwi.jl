@@ -93,13 +93,20 @@ SU(n::Int) = n >= 2 ? LieAlgebra(:A, n-1) : error("SU(n) requires n ≥ 2")
     SO(n::Int)
 
 Construct the so(n) Lie algebra.
-- For n = 2k+1 ≥ 3 (odd), this is B_k
-- For n = 2k ≥ 4 (even), this is D_k
+- For n = 3, this is so(3) ≅ su(2) = A_1 (B_1 is not a separate type; its Cartan
+  matrix is that of A_1, and the vector of so(3) is `Irrep(SO(3), 2)`)
+- For n = 2k+1 ≥ 5 (odd), this is B_k
+- For n = 2k ≥ 6 (even), this is D_k (so(6) ≅ su(4) is returned as D_3)
+so(4) ≅ su(2) ⊕ su(2) is not simple and is rejected.
 so(n) is the Lie algebra of n×n skew-symmetric matrices.
 """
 function SO(n::Int)
     if n < 3
         error("SO(n) requires n ≥ 3")
+    elseif n == 3
+        LieAlgebra(:A, 1)
+    elseif n == 4
+        error("so(4) ≅ su(2) ⊕ su(2) is not simple; use SU(2) for each factor")
     elseif isodd(n)
         k = (n - 1) ÷ 2
         LieAlgebra(:B, k)
@@ -114,13 +121,14 @@ end
 
 Construct the sp(n) Lie algebra.
 For even n = 2k, this is C_k, the Lie algebra of n×n matrices preserving a symplectic form.
-Requires even n ≥ 2.
+Requires even n ≥ 2; sp(2) ≅ su(2) is returned as A_1 (C_1 has the Cartan matrix of A_1).
 """
 function Sp(n::Int)
     if n < 2 || isodd(n)
         error("Sp(n) requires even n ≥ 2")
     end
     k = n ÷ 2
+    k == 1 && return LieAlgebra(:A, 1)
     LieAlgebra(:C, k)
 end
 

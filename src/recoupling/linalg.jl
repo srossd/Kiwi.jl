@@ -225,15 +225,28 @@ end
     _nullspace(A) -> Matrix
 
 Basis of the right null space of `A` (columns).  Exact fields: the standard basis
-attached to the reduced row echelon form.  Floats: from the SVD.
+attached to the reduced row echelon form.  Floats: from the SVD (BLAS types) or a
+column-pivoted QR (other floating-point types, e.g. `BigFloat`).
 """
-function _nullspace(A::AbstractMatrix{T}) where {T <: AbstractFloat}
+function _nullspace(A::AbstractMatrix{T}) where {T <: LinearAlgebra.BlasFloat}
     m, n = size(A)
     (m == 0 || n == 0) && return Matrix{T}(I, n, n)
     F = svd(Matrix(A); full = true)
     tol = _tol(T) * max(1, maximum(F.S; init = zero(T)))
     r = count(>(tol), F.S)
     return Matrix(F.V[:, (r + 1):n])
+end
+# Other floating-point types (BigFloat): LinearAlgebra has no generic SVD, so use a
+# column-pivoted QR factorisation of Aᵀ (orthonormal null-space basis as well).
+function _nullspace(A::AbstractMatrix{T}) where {T <: AbstractFloat}
+    m, n = size(A)
+    (m == 0 || n == 0) && return Matrix{T}(I, n, n)
+    F = qr(Matrix{T}(transpose(A)), ColumnNorm())
+    d = abs.(diag(F.R))
+    tol = _tol(T) * max(1, maximum(d; init = zero(T)))
+    r = count(>(tol), d)
+    Qf = F.Q * Matrix{T}(I, n, n)
+    return Qf[:, (r + 1):n]
 end
 function _nullspace(A::AbstractMatrix{T}) where {T}
     m, n = size(A)
@@ -257,9 +270,15 @@ end
 A left inverse (`L * A = I`) of a matrix with full column rank.  On a consistent
 system `A X = B` every left inverse gives the same `X = L B`.
 """
-function _left_inverse(A::AbstractMatrix{T}) where {T <: AbstractFloat}
+function _left_inverse(A::AbstractMatrix{T}) where {T <: LinearAlgebra.BlasFloat}
     size(A, 2) == 0 && return zeros(T, 0, size(A, 1))
     return pinv(Matrix(A))
+end
+# other floating-point types (no generic SVD): A = QR (thin), L = R⁻¹ Qᵀ = A⁺
+function _left_inverse(A::AbstractMatrix{T}) where {T <: AbstractFloat}
+    size(A, 2) == 0 && return zeros(T, 0, size(A, 1))
+    F = qr(Matrix{T}(A))
+    return UpperTriangular(F.R) \ Matrix{T}(transpose(Matrix(F.Q)))
 end
 function _left_inverse(A::AbstractMatrix{T}) where {T}
     m, n = size(A)

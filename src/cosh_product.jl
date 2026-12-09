@@ -105,6 +105,8 @@ function cosh_product(r::Rep; half::Bool = true, verbose::Bool = false, levi = :
     domm = Dict{Vector{Int}, Int}()
     for (irrep, mult) in r.components
         mult == 0 && continue
+        mult > 0 || throw(ArgumentError("cosh_product requires a genuine (non-virtual) " *
+                                        "representation; got multiplicity $mult for $irrep"))
         doms, mults = dominant_character(g, irrep.dynkin_labels)
         for (μ, m) in zip(doms, mults)
             domm[μ] = get(domm, μ, 0) + Int(mult) * m
@@ -158,7 +160,10 @@ function cosh_product(r::Rep; half::Bool = true, verbose::Bool = false, levi = :
         all(iseven, z) || error("cosh_product: the product is not an integral character " *
                                 "(is the representation pseudo-real?)")
         cb = _to_bigint(c)
-        cb < 0 && error("cosh_product: negative multiplicity (internal error)")
+        # A negative coefficient means that the product is only a virtual character;
+        # this happens for some pseudo-real inputs (e.g. the 4 of su(2)).
+        cb < 0 && error("cosh_product: the product is a virtual (not an actual) character " *
+                        "(is the representation pseudo-real?)")
         res[(z .÷ 2) .- 1] = cb
     end
     return _dict_to_rep(g, res)

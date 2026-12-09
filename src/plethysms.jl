@@ -210,7 +210,8 @@ function plethysm(V::Rep, rho::SymmetricIrrep)
         return Rep(g, Dict(Irrep(g, zeros(Int, g.rank)) => 1))
     end
     W, M = _rep_full_character(V)
-    d = isempty(M) ? 0 : sum(big, M)
+    # Σ|m| (not Σm) bounds the intermediate coefficients also for virtual V
+    d = isempty(M) ? 0 : sum(m -> abs(big(m)), M)
     T = _int_type_for(big(d + 1)^n * factorial(big(n)) * 4)
     memo = Dict{Vector{Int}, Dict{Vector{Int}, T}}()
     memo[Int[]] = Dict{Vector{Int}, T}(zeros(Int, ad.n) => one(T))
@@ -283,6 +284,7 @@ sym2 = symmetric_power(2, fund)  # S²(3) = [2,0]
 ```
 """
 function symmetric_power(n::Int, irrep::Irrep)
+    n >= 0 || throw(ArgumentError("symmetric_power: n must be non-negative, got $n"))
     # The n-th symmetric power corresponds to the partition [n]
     rho = SymmetricIrrep([n])
     return plethysm(irrep, rho)
@@ -311,6 +313,7 @@ alt2 = antisymmetric_power(2, fund)  # Λ²(3) = [0,1]
 ```
 """
 function antisymmetric_power(n::Int, irrep::Irrep)
+    n >= 0 || throw(ArgumentError("antisymmetric_power: n must be non-negative, got $n"))
     # The n-th antisymmetric power corresponds to the partition [1,1,...,1] (n times)
     rho = SymmetricIrrep(fill(1, n))
     return plethysm(irrep, rho)

@@ -22,6 +22,7 @@ makedocs(
             "Tensor Products" => "guide/tensor_products.md",
             "Weyl Groups" => "guide/weyl_groups.md",
             "Recoupling Coefficients" => "guide/recoupling.md",
+            "Lattice Decay Rule" => "guide/lattice_decay.md",
         ],
         "API Reference" => [
             "Types" => "api/types.md",
@@ -31,6 +32,7 @@ makedocs(
             "Tensor Products" => "api/tensor_products.md",
             "Weyl Groups" => "api/weyl.md",
             "Recoupling" => "api/recoupling.md",
+            "Lattice Decay Rule" => "api/lattice_decay.md",
         ],
     ],
 )

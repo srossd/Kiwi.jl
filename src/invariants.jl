@@ -13,8 +13,10 @@ end
     quadratic_casimir(rep::Irrep)
 
 Compute the quadratic Casimir invariant C_2(rep).
-The eigenvalue is given by (λ, λ + 2ρ) / 2 where ρ is the Weyl vector.
-This normalization is standard in physics literature.
+The eigenvalue is given by (λ, λ + 2ρ) / 2 where ρ is the Weyl vector and the
+invariant form is normalised so that long roots have squared length 2.
+With this normalization C_2(adjoint) = h^∨ (the dual Coxeter number) and,
+e.g., C_2 = (N²-1)/(2N) for the fundamental of SU(N).
 """
 function quadratic_casimir(rep::Irrep)
     g = rep.algebra
@@ -30,8 +32,12 @@ end
 """
     dynkin_index(rep::Irrep)
 
-Compute the Dynkin index (also known as the second index) of the representation.
-For the adjoint representation, this equals 2h^∨ (twice the dual Coxeter number).
+Compute the Dynkin index (also known as the second index) of the representation,
+I(λ) = C_2(λ) dim(λ) / dim(g).
+
+With the normalization of [`quadratic_casimir`](@ref), the adjoint representation has
+index h^∨ (the dual Coxeter number) and the fundamental of SU(N) has index 1/2.
+(This is half of the index tabulated by Slansky, where I(fundamental of SU(N)) = 1.)
 """
 function dynkin_index(rep::Irrep)
     g = rep.algebra

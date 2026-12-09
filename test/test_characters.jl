@@ -104,12 +104,12 @@ using Kiwi
     end
     
     @testset "F_4 Characters" begin
-        # F_4 fundamental
+        # F_4 fundamental (26; [1,0,0,0] is the adjoint)
         g = F_series(4)
-        rep = Irrep(g, 1, 0, 0, 0)
+        rep = Irrep(g, 0, 0, 0, 1)
         char = character(rep)
         @test dimension(char) == dimension(rep)
-        @test dimension(rep) == 52
+        @test dimension(rep) == 26
         
         # F_4 adjoint
         rep = adjoint_irrep(g)

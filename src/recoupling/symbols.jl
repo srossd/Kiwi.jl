@@ -194,8 +194,8 @@ function fsymbol(a::Irrep, b::Irrep, c::Irrep, d::Irrep, e::Irrep, f::Irrep;
     key = (:F, a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, d.dynkin_labels,
            e.dynkin_labels, f.dynkin_labels, basis, T)
     raw = _memo(() -> _fsymbol_raw(a, b, c, d, e, f, basis, T), key)
-    normalized || return raw
-    _isfloat(T) && return raw.F
+    normalized || return _fresh(raw)
+    _isfloat(T) && return copy(raw.F)
     _check_normalisable(T)
     nA, nB, nC, nD = raw.norms
     return [_normalise(raw.F[μ, ν, κ, λ], nA[μ] * nB[ν] * nC[κ] * nD[λ], T)
@@ -230,8 +230,8 @@ function rsymbol(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, T::Typ
                  normalized::Bool = true)
     key = (:R, a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, basis, T)
     raw = _memo(() -> _rsymbol_raw(a, b, c, basis, T), key)
-    normalized || return raw
-    _isfloat(T) && return raw.R
+    normalized || return _fresh(raw)
+    _isfloat(T) && return copy(raw.R)
     _check_normalisable(T)
     nA, nB = raw.norms
     return [_normalise(raw.R[μ, ν], nA[μ] * nB[ν], T) for μ in axes(raw.R, 1), ν in axes(raw.R, 2)]
@@ -413,7 +413,7 @@ struct SqrtRational <: Real
     square::Rational{BigInt}
     function SqrtRational(s::Integer, q::Rational)
         q < 0 && throw(DomainError(q, "square must be nonnegative"))
-        iszero(q) && return new(0, zero(Rational{BigInt}))
+        (iszero(q) || iszero(s)) && return new(0, zero(Rational{BigInt}))
         return new(Int(sign(s)), Rational{BigInt}(q))
     end
 end
@@ -424,6 +424,8 @@ Base.Float64(x::SqrtRational) = float(x)
 Base.BigFloat(x::SqrtRational) = x.sign * sqrt(BigFloat(x.square))
 Base.convert(::Type{Float64}, x::SqrtRational) = float(x)
 Base.:(==)(x::SqrtRational, y::SqrtRational) = x.sign == y.sign && x.square == y.square
+# the generic `hash(::Real)` needs `decompose`; hash the (canonical) fields instead
+Base.hash(x::SqrtRational, h::UInt) = hash(x.square, hash(x.sign, hash(:SqrtRational, h)))
 Base.isapprox(x::SqrtRational, y::Real; kw...) = isapprox(float(x), y; kw...)
 Base.isapprox(y::Real, x::SqrtRational; kw...) = isapprox(float(x), y; kw...)
 Base.:-(x::SqrtRational) = SqrtRational(-x.sign, x.square)

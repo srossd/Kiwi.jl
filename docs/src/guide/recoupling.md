@@ -50,8 +50,9 @@ Matrix(Fm[1])
   as in SUNRepresentations.jl.  Within a weight space, patterns are ordered by
   decreasing rows ``(m_{N-1}, …, m_1)``.
 * Generators are the Chevalley generators ``E_i, F_i, H_i``, with
-  ``[E_i, F_j] = δ_{ij} H_i`` and ``[H_i, E_j] = ⟨α_j, α_i^∨⟩ E_j``.  In both bases
-  ``E_i = F_i^T``.
+  ``[E_i, F_j] = δ_{ij} H_i`` and ``[H_i, E_j] = ⟨α_j, α_i^∨⟩ E_j``.  In both
+  (orthonormal, floating-point) bases ``E_i = F_i^T``; in the exact lowering basis
+  ``E_i = G^{-1} F_i^T G`` with ``G`` the Gram matrix.
 * With `T = Rational{BigInt}` the module is built in exact arithmetic, in the
   unnormalised lowering basis (with its Gram matrices).  Its Gram–Schmidt
   orthonormalisation is exactly the floating-point lowering basis.
@@ -74,6 +75,16 @@ reproduces the Racah formula.
 
 `fusion_tensor(a, b, c; sparse = true)` returns the same coefficients as a sparse
 ``(\dim a \cdot \dim b) × (\dim c \cdot N)`` matrix.
+
+!!! note "Floating-point accuracy"
+    The images of the lower weight spaces of ``V_c`` are obtained by lowering from the
+    highest-weight vector, which amplifies rounding errors in the directions of the
+    other irreducible components of ``V_a ⊗ V_b``.  With `T = Float64` the full
+    Clebsch–Gordan tensors of large irreps therefore lose accuracy (for example
+    ``\sim 10^{-5}`` for ``\mathfrak{su}(2)`` spins ``15 ⊗ 15``, ``\sim 10^{-8}`` for
+    ``\mathbf{64} ⊗ \mathbf{64}`` of ``\mathfrak{su}(3)``).  The F- and R-symbols, which are
+    evaluated on highest-weight vectors, are much less affected.  Use `T = BigFloat`
+    or the exact rational gauge when accurate coefficients of large irreps are needed.
 
 ### F- and R-symbols
 

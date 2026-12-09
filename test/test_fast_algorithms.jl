@@ -170,7 +170,8 @@ rep_dim(R) = sum(big(dimension(ir)) * m for (ir, m) in R.components; init = big(
         # E6/F4: the 26 of F4 gives a single irrep
         @test cosh_product(Irrep(F_series(4), 0, 0, 0, 1)).components ==
               Dict(Irrep(F_series(4), 0, 0, 1, 1) => 4)
-        # Pseudo-real representations do not give an integral character
+        # Pseudo-real representations do not give an integral character, and
+        # non-self-conjugate (complex) ones are rejected
         @test_throws ErrorException cosh_product(Irrep(SU(2), 1))
         @test_throws ErrorException cosh_product(Irrep(SU(3), 1, 0))
     end

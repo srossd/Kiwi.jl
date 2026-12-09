@@ -182,14 +182,14 @@ using Kiwi
         @test character(SymmetricIrrep(Partition([2,1])), ConjugacyClass(Partition([2,1]))) == 0
         @test character(SymmetricIrrep(Partition([1,1,1])), ConjugacyClass(Partition([2,1]))) == -1
         
-        # S₄ examples
+        # S₅ examples
         # [4,1] on identity [1,1,1,1,1]
         @test character(SymmetricIrrep(Partition([4,1])), ConjugacyClass(Partition([1,1,1,1,1]))) == 4
         
         # [3,2] on identity
         @test character(SymmetricIrrep(Partition([3,2])), ConjugacyClass(Partition([1,1,1,1,1]))) == 5
         
-        # [2,2] on [2,2,1]
+        # [2,2,1] on [2,2,1]
         @test character(SymmetricIrrep(Partition([2,2,1])), ConjugacyClass(Partition([2,2,1]))) == 1
     end
     

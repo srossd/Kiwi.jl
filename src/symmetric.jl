@@ -20,6 +20,7 @@ struct Partition
     parts::Vector{Int}
     
     function Partition(parts::Vector{Int})
+        any(<(0), parts) && throw(ArgumentError("partition parts must be non-negative, got $parts"))
         # Remove zeros and sort in decreasing order
         filtered = filter(x -> x > 0, parts)
         sorted = sort(filtered, rev=true)
@@ -137,11 +138,15 @@ function conjugacy_class_size(cc::ConjugacyClass)
     # Compute denominator: ∏ᵢ λᵢ^mᵢ · mᵢ!
     denominator = 1
     for (part, mult) in multiplicities
-        denominator *= part^mult * factorial(mult)
+        denominator *= big(part)^mult * factorial(big(mult))
     end
     
-    return factorial(n) ÷ denominator
+    return _int_if_fits(factorial(big(n)) ÷ denominator)
 end
+
+# Return an `Int` when the value fits, otherwise keep the `BigInt` (n! overflows
+# `Int` for n ≥ 21).
+_int_if_fits(x::BigInt) = typemin(Int) <= x <= typemax(Int) ? Int(x) : x
 
 """
     hook_length(partition::Partition, i::Int, j::Int)
@@ -184,14 +189,14 @@ function dimension(irrep::SymmetricIrrep)
     n = sum(λ)
     
     # Compute product of hook lengths
-    hook_product = 1
+    hook_product = big(1)
     for i in 1:length(λ)
         for j in 1:λ[i]
             hook_product *= hook_length(irrep.partition, i, j)
         end
     end
     
-    return factorial(n) ÷ hook_product
+    return _int_if_fits(factorial(big(n)) ÷ hook_product)
 end
 
 """
@@ -433,7 +438,8 @@ end
 Generate all partitions of n in decreasing lexicographic order.
 """
 function all_partitions(n::Int)
-    if n <= 0
+    n < 0 && return Partition[]
+    if n == 0
         return [Partition(Int[])]
     end
     
