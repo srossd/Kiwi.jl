@@ -304,7 +304,18 @@ function _factor_product(S::_SemisimpleData, i::Int, a::Vector{Int}, b::Vector{I
     if _dimension(ad, a) > _dimension(ad, b)
         a, b = b, a
     end
-    W, M = get!(() -> _full_character(S.algebras[i], a), chars, a)
+    W, M = get!(chars, a) do
+        # uncached: the global character cache would otherwise hold every irrep the
+        # search touches (thousands of large ones)
+        ad = S.ads[i]
+        doms, mults = _dominant_character(ad, copy(a))
+        Wf = Vector{Vector{Int}}(); Mf = Int[]
+        for (μ, m) in zip(doms, mults)
+            orb, _ = _orbit(ad, μ)
+            append!(Wf, orb); append!(Mf, fill(m, length(orb)))
+        end
+        (Wf, Mf)
+    end
     out = Dict{Vector{Int}, Int}()
     _klimyk!(out, ad, b .+ 1, 1, W, M)
     return [λ for (λ, m) in out if m != 0]
@@ -396,7 +407,11 @@ function lattice_decay_vacua(R::AbstractVector{<:AbstractVector{<:Irrep}};
     # Pass 1: for every small a, the smallest Casimir in a ⊗ R and the irreps attaining it.
     # A sink state (a, b) with C(a) ≤ C(b) must have b among them (otherwise changing one
     # even link is already a decay to lower energy).
+    done = Threads.Atomic{Int}(0)
+    tick() = (n = Threads.atomic_add!(done, 1) + 1;
+              verbose && n % 500 == 0 && (println("    $n / $(length(small))"); flush(stdout)))
     pass1 = _threaded_map(small) do a
+        tick()
         cmin = typemax(Int) // 1
         M = Set{_MultiLabel}()
         _foreach_in_product(S, Rl, a) do y
@@ -420,7 +435,9 @@ function lattice_decay_vacua(R::AbstractVector{<:AbstractVector{<:Irrep}};
     log("  pass 1 done: $(length(Q)) candidate partner irreps")
 
     # Pass 2: incidence  inc[y] = { small c : y ⊂ c ⊗ R }  for y ∈ Q.
+    done[] = 0
     pass2 = _threaded_map(collect(eachindex(small))) do t
+        tick()
         hits = Set{_MultiLabel}()
         _foreach_in_product(S, Rl, small[t]) do y
             y in Q && push!(hits, y)
