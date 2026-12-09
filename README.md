@@ -104,6 +104,26 @@ frobenius_schur_indicator(Irrep(SO(7), [0,0,1]))  # 1 (real)
 ```
 
 
+## Vacua of gapped 2d gauge theories
+
+`lattice_decay_vacua` implements the *lattice decay rule* of
+[arXiv:2601.16262](https://arxiv.org/abs/2601.16262): a conjectured count of the
+degenerate vacua of a gapped 1+1d gauge theory with Majorana fermions in a real
+representation `λ`, read off from the strong-coupling limit of its Hamiltonian lattice
+model.  `coset_vacuum_count` gives the same number independently, from the branching
+of the IR coset `SO(dim λ)₁/G_{I(λ)}`.
+
+```julia
+λ = Irrep(C_series(4), [0,0,0,1])          # USp(8) + 42
+n0, R = lattice_site_rep(λ)                # R(42) = [1,1,3,0] ⊕ [3,1,1,1] ⊕ [5,1,1,0]
+length(lattice_decay_vacua(R))             # 24
+coset_vacuum_count(λ)                      # 24
+```
+
+The test suite reproduces every example of the paper (SU(2)+5, SU(2)×SU(2)+(3,3) and (2,4),
+SU(4)+15, G₂+14, Spin(9)+16, F₄+26, USp(8)+42), including the states, the
+superpositions and the flux-tube sectors.
+
 ## Recoupling coefficients
 
 Explicit representation matrices, Clebsch–Gordan coefficients and recoupling
