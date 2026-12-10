@@ -234,4 +234,37 @@ _vlabel_multi(v) = (sort([dimension.(x) for x in v.odd]), sort([dimension.(x) fo
         # a gapless coset (c_IR = 7/10 for SU(2) + 7) is detected
         @test_throws ErrorException coset_vacuum_count(Irrep(SU(2), [6]))
     end
+    @testset "Decay rule = coset count on further gapped theories" begin
+        # c_IR = 0 for all of these (symmetric-space embeddings G ⊂ SO(dim λ))
+        for (g, l) in ((SU(3), [1, 1]), (B_series(2), [2, 0]), (SU(4), [0, 2, 0]),
+                       (B_series(3), [2, 0, 0]), (D_series(4), [2, 0, 0, 0]),
+                       (C_series(3), [0, 1, 0]), (C_series(4), [0, 1, 0, 0]),
+                       (B_series(4), [2, 0, 0, 0]))
+            λ = Irrep(g, l)
+            I = dynkin_index(λ)
+            @test dimension(λ) // 2 == I * dimension(g) // (I + dual_coxeter_number(g))
+            _, R = lattice_site_rep(λ)
+            @test length(lattice_decay_vacua(R)) == coset_vacuum_count(λ)
+        end
+    end
+
+    # SU(8) + 70 (E₇/SU(8)): the coset SO(70)₁/SU(8)₁₀ has 144 vacua (36 per Z₄ flux
+    # sector), but the decay rule finds only 116 (24, 34, 24, 34): a counterexample to the
+    # conjecture.  These runs take several minutes, so they are opt-in.
+    if get(ENV, "KIWI_SLOW_TESTS", "false") == "true"
+        @testset "SU(8) + 70 (slow)" begin
+            λ = Irrep(SU(8), [0, 0, 0, 1, 0, 0, 0])
+            b, k = coset_branching(λ)
+            @test k == 10
+            @test length(b) == 144 && all(t -> t == [(t[1][1], 1)], values(b))
+            nal(x) = sum(i * x[i] for i in eachindex(x))
+            # J²-orbits (Z₄ ⊂ Z₈ simple currents) all have length 4: 36 vacua per sector
+            J(μ) = [k - sum(μ); μ[1:end-1]]
+            @test all(μ -> J(J(μ)) in keys(b) && J(J(μ)) != μ, keys(b))
+            _, R = lattice_site_rep(λ)
+            V = lattice_decay_vacua(R; casimir_cutoff = 40)
+            @test length(V) == 116
+            @test [count(v -> mod(nal(v.odd[1][1].dynkin_labels), 4) == p, V) for p in 0:3] == [24, 34, 24, 34]
+        end
+    end
 end
