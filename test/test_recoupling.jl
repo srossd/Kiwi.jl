@@ -549,4 +549,88 @@ end
         @test fsymbol(j(25), j(27), j(27), j(31), j(34), j(46))[1] ≈
               Float64(fsymbol(j(25), j(27), j(27), j(31), j(34), j(46); T = BigFloat)[1]) atol = 1e-13
     end
+
+    @testset "Float64 stability of deep weight spaces" begin
+        # The canonical basis is the Gram–Schmidt orthonormalisation of the exact
+        # (Shapovalov) basis; compare in high precision.  G₂ (1,3) and (0,4) used to
+        # fail in Float64 (PosDefException), and so(9) (0,2,0,2) was off by 3e-6.
+        setprecision(BigFloat, 256) do
+            for rep in [Irrep(G_series(2), 1, 3), Irrep(G_series(2), 0, 4)]
+                Mx = irrep_module(rep; T = Rational{BigInt}); Mf = irrep_module(rep)
+                R = [cholesky(Symmetric(BigFloat.(Mx.gram[k]))).U for k in 1:length(Mx.ws)]
+                err = 0.0
+                for k in 1:length(Mx.ws), i in 1:lie_rank(rep.algebra)
+                    ku = Mx.ws.up[i, k]
+                    ku == 0 && continue
+                    err = max(err, Float64(norm(R[k] * BigFloat.(Mx.F[i, k]) / R[ku] - Mf.F[i, k], Inf)))
+                end
+                @test err < 1e-9                             # measured 1e-11 (1,3), 7e-11 (0,4)
+                # The G₂ Serre relations nest four commutators, amplifying the ~1e-10
+                # entry error above by ~‖E‖³ ≈ 300 (times the number of terms): measured
+                # 2e-9 (1,3) and 4e-8 (0,4); the correctly rounded exact matrices give 1e-12.
+                @test relations_error(rep) < 1e-6
+            end
+        end
+        # Float64 F-symbol on those irreps agrees with the exact one
+        g2 = G_series(2)
+        F = fsymbol(Irrep(g2, 1, 2), Irrep(g2, 0, 1), Irrep(g2, 0, 1), Irrep(g2, 1, 2), Irrep(g2, 1, 3), Irrep(g2, 0, 0))
+        Fx = fsymbol(Irrep(g2, 1, 2), Irrep(g2, 0, 1), Irrep(g2, 0, 1), Irrep(g2, 1, 2), Irrep(g2, 1, 3), Irrep(g2, 0, 0);
+                     T = Rational{BigInt})
+        @test F ≈ Float64.(Fx) atol = 1e-10
+    end
+
+    @testset "Lazily built modules" begin
+        g = SO(7)
+        a, ad, e = Irrep(g, 0, 1, 2), adjoint_irrep(g), Irrep(g, 0, 2, 2)
+        fs = [f for (f, _) in tensor_product(ad, ad).components]
+        clear_recoupling_cache!()
+        lazy = [fsymbol(a, ad, ad, a, e, f) for f in fs]
+        Ma = RK._module(a, :lowering, Float64); Me = RK._module(e, :lowering, Float64)
+        @test !RK.iscomplete(Ma) && !RK.iscomplete(Me)        # only the top weight spaces were built
+        Fa = [copy(Ma.F[i, k]) for i in 1:3, k in 1:Ma.built[]]
+        clear_recoupling_cache!()
+        irrep_module(a); irrep_module(e)                     # complete modules
+        Mfull = RK._module(a, :lowering, Float64)
+        @test RK.iscomplete(Mfull)
+        @test all(Fa[i, k] == Mfull.F[i, k] for i in 1:3, k in axes(Fa, 2))   # same basis, bit for bit
+        full = [fsymbol(a, ad, ad, a, e, f) for f in fs]
+        @test all(isapprox(x, y; atol = 1e-13) for (x, y) in zip(lazy, full))
+        # exact and modular modules are lazy too, with the same selection
+        clear_recoupling_cache!()
+        Fx = fsymbol(a, ad, ad, a, e, fs[1]; T = Rational{BigInt}, normalized = false)
+        @test !RK.iscomplete(RK._module(e, :lowering, Rational{BigInt}))
+        @test fsymbol(a, ad, ad, a, e, fs[1]; T = Rational{BigInt}) isa Array
+    end
+
+    @testset "On-disk cache" begin
+        dir = mktempdir()
+        g = SU(3)
+        a = Irrep(g, 1, 1)
+        try
+            @test enable_disk_cache!(; dir) == abspath(dir)
+            clear_recoupling_cache!()
+            F1 = fsymbol(a, a, a, a, a, a)
+            X1 = fsymbol(a, a, a, a, a, a; T = Rational{BigInt})
+            R1 = rsymbol(a, a, a)
+            info = disk_cache_info()
+            @test info.enabled && info.files == 3 && info.bytes > 0
+            clear_recoupling_cache!()                        # served from disk now
+            @test fsymbol(a, a, a, a, a, a) == F1
+            @test fsymbol(a, a, a, a, a, a; T = Rational{BigInt}) == X1
+            @test rsymbol(a, a, a) == R1
+            @test isempty(RK._MODULE_CACHE)                  # nothing was recomputed
+            # a corrupt file reads as a miss
+            key = RK._disk_key(:R, g, (a.dynkin_labels, a.dynkin_labels, a.dynkin_labels), :lowering, Float64)
+            write(RK._disk_file(key), "garbage")
+            clear_recoupling_cache!()
+            @test rsymbol(a, a, a) ≈ R1
+            disable_disk_cache!()
+            @test !disk_cache_info().enabled
+            clear_disk_cache!()
+            @test disk_cache_info().files == 0
+        finally
+            disable_disk_cache!()
+            clear_recoupling_cache!()
+        end
+    end
 end

@@ -2,6 +2,8 @@ module Kiwi
 
 using LinearAlgebra
 using SparseArrays
+using Serialization: serialize, deserialize
+using SHA: sha1
 using PrecompileTools: @setup_workload, @compile_workload
 
 # Export main types
@@ -33,6 +35,7 @@ export ⊕, ⊗
 # Explicit modules and recoupling coefficients
 export irrep_module, generators, basis_weights, gt_patterns, clear_recoupling_cache!
 export intertwiner, fusion_tensor
+export enable_disk_cache!, disable_disk_cache!, clear_disk_cache!, disk_cache_info
 export nsymbol, fsymbol, rsymbol, asymbol, bsymbol, onej, twoj, threej, SqrtRational
 export tensorkit_sector
 
@@ -53,6 +56,7 @@ include("recoupling/linalg.jl")
 include("recoupling/modules.jl")
 include("recoupling/gelfand_tsetlin.jl")
 include("recoupling/intertwiners.jl")
+include("recoupling/disk_cache.jl")
 include("recoupling/symbols.jl")
 include("recoupling/tensorkit.jl")
 include("recoupling/precompile.jl")

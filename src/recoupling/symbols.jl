@@ -193,7 +193,10 @@ function fsymbol(a::Irrep, b::Irrep, c::Irrep, d::Irrep, e::Irrep, f::Irrep;
                  basis::Symbol = :lowering, T::Type = Float64, normalized::Bool = true)
     key = (:F, a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, d.dynkin_labels,
            e.dynkin_labels, f.dynkin_labels, basis, T)
-    raw = _memo(() -> _fsymbol_raw(a, b, c, d, e, f, basis, T), key)
+    raw = _persistent_memo(() -> _fsymbol_raw(a, b, c, d, e, f, basis, T), key) do
+        _disk_key(:F, a.algebra, (a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, d.dynkin_labels,
+                                  e.dynkin_labels, f.dynkin_labels), basis, T)
+    end
     normalized || return raw
     _isfloat(T) && return raw.F
     _check_normalisable(T)
@@ -229,7 +232,9 @@ With `T = Rational{BigInt}` and `normalized = true` the entries are `SqrtRationa
 function rsymbol(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, T::Type = Float64,
                  normalized::Bool = true)
     key = (:R, a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, basis, T)
-    raw = _memo(() -> _rsymbol_raw(a, b, c, basis, T), key)
+    raw = _persistent_memo(() -> _rsymbol_raw(a, b, c, basis, T), key) do
+        _disk_key(:R, a.algebra, (a.dynkin_labels, b.dynkin_labels, c.dynkin_labels), basis, T)
+    end
     normalized || return raw
     _isfloat(T) && return raw.R
     _check_normalisable(T)
@@ -263,6 +268,7 @@ end
 
 # full (block-diagonal) Gram matrix of a module's basis; the identity if orthonormal
 function _full_gram(M::IrrepModule{T}) where {T}
+    _ensure_all!(M)
     d = dimension(M)
     G = zeros(T, d, d)
     ws = M.ws

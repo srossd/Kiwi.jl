@@ -87,6 +87,12 @@ An irreducible module with explicit matrices of the simple-root generators.
 `k`; `E[i, k]` maps weight space `k` to `k + αᵢ`.  Missing neighbours give 0×0
 placeholders.  For an orthonormal basis `gram` is empty; otherwise `gram[k]` is the
 Gram matrix of the basis of weight space `k`.
+
+Weight spaces are built in order (by depth) and on demand: only the first
+`built[]` weight spaces are filled in.  [`irrep_module`](@ref) returns a complete
+module; the recoupling code works with partially built ones and calls
+`_ensure!(M, k)` before it touches weight space `k`.  A partial module agrees with
+the complete one on every weight space it has built.
 """
 struct IrrepModule{T}
     ws::WeightStructure
@@ -97,109 +103,206 @@ struct IrrepModule{T}
     provenance::Vector{Vector{Tuple{Int, Int}}}   # (i, b): basis vector ∝ Fᵢ b (lowering basis)
     cache::Dict{Symbol, Any}
     lock::ReentrantLock
+    built::Base.RefValue{Int}                     # weight spaces 1:built[] are filled in
+    state::Base.RefValue{Any}                     # builder state while incomplete, else nothing
 end
 
 isorthonormal(M::IrrepModule) = isempty(M.gram)
 Base.eltype(::IrrepModule{T}) where {T} = T
 dimension(M::IrrepModule) = sum(M.ws.mult)
+iscomplete(M::IrrepModule) = M.built[] == length(M.ws)
 
 function Base.show(io::IO, M::IrrepModule{T}) where {T}
     print(io, "IrrepModule{$T}(", M.ws.irrep, ", basis = :", M.basis,
-          isorthonormal(M) ? ", orthonormal" : ", Shapovalov", ")")
+          isorthonormal(M) ? ", orthonormal" : ", Shapovalov",
+          iscomplete(M) ? "" : ", $(M.built[]) of $(length(M.ws)) weight spaces built", ")")
 end
+
+"""
+    _ensure!(M, k) -> M
+
+Build the weight spaces of `M` up to and including the whole depth layer of weight
+space `k` (`k = 0` builds nothing).
+"""
+function _ensure!(M::IrrepModule, k::Integer)
+    k <= M.built[] && return M
+    lock(M.lock) do
+        k <= M.built[] && return
+        ws = M.ws
+        d = ws.depth[k]
+        kend = k
+        while kend < length(ws) && ws.depth[kend + 1] == d
+            kend += 1
+        end
+        st = M.state[]
+        for kk in (M.built[] + 1):kend
+            _build_weight!(M, st, kk)
+            M.built[] = kk
+        end
+        iscomplete(M) && (M.state[] = nothing)
+    end
+    return M
+end
+_ensure!(M::IrrepModule, ks::AbstractVector{<:Integer}) = _ensure!(M, maximum(ks; init = 0))
+_ensure_all!(M::IrrepModule) = _ensure!(M, length(M.ws))
 
 # ---------------------------------------------------------------------------
 # Construction in the lowering basis
 # ---------------------------------------------------------------------------
+#
+# Exact types build the unnormalised basis directly: the candidates' Gram matrix
+# involves only weight spaces built earlier,
+#
+#     ⟨Fᵢu, Fⱼv⟩ = ⟨u, EᵢFⱼv⟩ = ⟨u, FⱼEᵢv⟩ + δᵢⱼ ⟨μ+αᵢ, αᵢ^∨⟩ ⟨u, v⟩.
+#
+# Floating-point types build the same (orthonormalised) basis, but must not run this
+# recursion in the canonical basis itself: the canonical basis of a weight space is
+# the Gram–Schmidt orthonormalisation of a fixed, often badly conditioned, set of
+# candidates, and its rounding error is amplified by the condition number at every
+# depth (for G₂ (1,3) the Gram matrices are wrong by O(1) at depth 30).  Instead the
+# recursion runs in an auxiliary orthonormal basis of each weight space, the
+# eigenbasis of the candidates' Gram matrix (the best-conditioned basis of their
+# span; pivoted Cholesky for BigFloat, see `_aux_basis`), and the canonical basis is obtained from it by one orthogonal matrix Q per
+# weight space:
+#
+#     F_canonical[i, k] = Q_k · F_aux[i, k] · Q_{k+αᵢ}ᵀ.
+#
+# The coordinates of the canonical candidates Fᵢb (b canonical in V_{μ+αᵢ}) in the
+# auxiliary basis are Z = [F_aux[i, k] Q_{k+αᵢ}ᵀ]ᵢ, and Q_k comes from the QR
+# decomposition of the selected columns of Z (positive diagonal).  Rounding errors
+# then enter each weight space once instead of compounding with depth.
 
-"""
-    _lowering_module(rep, T; orthonormal, selection) -> IrrepModule{T}
+mutable struct _LoweringState{T}
+    orthonormal::Bool
+    exact_selection::Bool                 # always take the selection from the reference prime
+    Faux::Matrix{Matrix{T}}               # floats: F in the auxiliary bases
+    Q::Vector{Matrix{T}}                  # floats: canonical = Q · auxiliary coordinates
+    selection_fallbacks::Int              # floats: weight spaces whose selection came from Fp
+end
 
-Build V(rep) weight space by weight space.  For candidate vectors Fᵢu, Fⱼv
-(u ∈ V_{μ+αᵢ}, v ∈ V_{μ+αⱼ}) the contravariant form is
-
-    ⟨Fᵢu, Fⱼv⟩ = ⟨u, EᵢFⱼv⟩ = ⟨u, FⱼEᵢv⟩ + δᵢⱼ ⟨μ+αᵢ, αᵢ^∨⟩ ⟨u, v⟩,
-
-which only involves weight spaces built earlier.  `selection[k]`, if given, fixes
-which candidates form the basis of weight space `k` (it must be the greedy choice;
-it is passed in when it was decided in exact arithmetic).
-"""
-function _lowering_module(rep::Irrep, ::Type{T}; orthonormal::Bool = _isfloat(T),
-                          selection = nothing) where {T}
+function _new_lowering_module(rep::Irrep, ::Type{T}; orthonormal::Bool = _isfloat(T),
+                              exact_selection::Bool = false) where {T}
     orthonormal && !_isfloat(T) && error("an orthonormal basis needs a floating-point type")
     ws = WeightStructure(rep)
     n = size(ws.up, 1)
     nw = length(ws)
     empty = zeros(T, 0, 0)
-    F = fill(empty, n, nw)
-    E = fill(empty, n, nw)
     gram = orthonormal ? Matrix{T}[] : Vector{Matrix{T}}(undef, nw)
     orthonormal || (gram[1] = ones(T, 1, 1))
     prov = Vector{Vector{Tuple{Int, Int}}}(undef, nw)
     prov[1] = Tuple{Int, Int}[]
-    for k in 2:nw
-        w = ws.weights[k]
-        ups = [i for i in 1:n if ws.up[i, k] != 0]
-        cands = Tuple{Int, Int}[]
-        start = Dict{Int, Int}()
-        for i in ups
-            start[i] = length(cands)
-            for u in 1:ws.mult[ws.up[i, k]]
-                push!(cands, (i, u))
-            end
+    Q = Vector{Matrix{T}}(undef, orthonormal ? nw : 0)
+    orthonormal && (Q[1] = ones(T, 1, 1))
+    st = _LoweringState{T}(orthonormal, exact_selection, orthonormal ? fill(empty, n, nw) : fill(empty, 0, 0),
+                           Q, 0)
+    M = IrrepModule{T}(ws, :lowering, fill(empty, n, nw), fill(empty, n, nw), gram, prov,
+                       Dict{Symbol, Any}(), ReentrantLock(), Ref(1), Ref{Any}(st))
+    nw == 1 && (M.state[] = nothing)
+    return M
+end
+
+# candidates (i, u) of weight space k, and the offset of each i
+function _candidates(ws::WeightStructure, k::Int)
+    n = size(ws.up, 1)
+    ups = [i for i in 1:n if ws.up[i, k] != 0]
+    cands = Tuple{Int, Int}[]
+    start = Dict{Int, Int}()
+    for i in ups
+        start[i] = length(cands)
+        for u in 1:ws.mult[ws.up[i, k]]
+            push!(cands, (i, u))
         end
-        nc = length(cands)
-        # K[i, j] = matrix of Eᵢ Fⱼ : V_{μ+αⱼ} → V_{μ+αᵢ}
+    end
+    return ups, cands, start
+end
+
+# matrix of EᵢFⱼ : V_{μ+αⱼ} → V_{μ+αᵢ} from the matrices F (E = Fᵀ if orthonormal)
+function _EF_block(ws::WeightStructure, F, E, k::Int, i::Int, j::Int, ::Type{T}, orthonormal::Bool) where {T}
+    ki, kj = ws.up[i, k], ws.up[j, k]
+    Kij = zeros(T, ws.mult[ki], ws.mult[kj])
+    if ws.up[j, ki] != 0                              # μ + αᵢ + αⱼ is a weight
+        Ei = orthonormal ? transpose(F[i, kj]) : E[i, kj]
+        mul!(Kij, F[j, ki], Ei)
+    end
+    if i == j
+        h = ws.weights[ki][i]                         # ⟨μ + αᵢ, αᵢ^∨⟩
+        for u in 1:ws.mult[ki]
+            Kij[u, u] += h
+        end
+    end
+    return Kij
+end
+
+function _build_weight!(M::IrrepModule{T}, st::_LoweringState{T}, k::Int) where {T}
+    ws = M.ws
+    ups, cands, start = _candidates(ws, k)
+    nc = length(cands)
+    m = ws.mult[k]
+    rows(i) = (start[i] + 1):(start[i] + ws.mult[ws.up[i, k]])
+    if st.orthonormal
+        # Gram matrix of the auxiliary candidates Fᵢ b' (b' auxiliary basis of V_{μ+αᵢ})
+        G = zeros(T, nc, nc)
+        for i in ups, j in ups
+            G[rows(i), rows(j)] = _EF_block(ws, st.Faux, nothing, k, i, j, T, true)
+        end
+        # auxiliary basis: a well-conditioned orthonormal basis of the span (eigenbasis)
+        Y = _aux_basis(G, m)                          # candidates in the auxiliary basis
+        Z = similar(Y)                                # canonical candidates in the auxiliary basis
+        for i in ups
+            ku = ws.up[i, k]
+            st.Faux[i, k] = Y[:, rows(i)]
+            Z[:, rows(i)] = st.Faux[i, k] * transpose(st.Q[ku])
+        end
+        sel = st.exact_selection ? nothing : _confident_greedy_select(Z, m)
+        if sel === nothing
+            sel = _exact_selection(M.ws.irrep, k)
+            st.selection_fallbacks += 1
+        end
+        length(sel) == m || throw(_SelectionError(M.ws.irrep, ws.weights[k], length(sel), m))
+        QR = qr(Z[:, sel])
+        Qm = Matrix(QR.Q) * Diagonal(sign.(diag(QR.R)))
+        st.Q[k] = Matrix(transpose(Qm))
+        X = st.Q[k] * Z                               # canonical candidates in the canonical basis
+        for i in ups
+            M.F[i, k] = X[:, rows(i)]
+            M.E[i, k] = Matrix(transpose(M.F[i, k]))
+        end
+    else
         K = Dict{Tuple{Int, Int}, Matrix{T}}()
         G = zeros(T, nc, nc)
         for i in ups, j in ups
-            ki, kj = ws.up[i, k], ws.up[j, k]
-            Kij = zeros(T, ws.mult[ki], ws.mult[kj])
-            top = ws.up[j, ki]                       # μ + αᵢ + αⱼ
-            if top != 0
-                Kij .+= F[j, ki] * E[i, kj]
-            end
-            if i == j
-                h = ws.weights[ki][i]                 # ⟨μ + αᵢ, αᵢ^∨⟩
-                for u in 1:ws.mult[ki]
-                    Kij[u, u] += h
-                end
-            end
+            Kij = _EF_block(ws, M.F, M.E, k, i, j, T, false)
             K[(i, j)] = Kij
-            Gij = orthonormal ? Kij : gram[ki] * Kij
-            r0, c0 = start[i], start[j]
-            G[(r0 + 1):(r0 + size(Gij, 1)), (c0 + 1):(c0 + size(Gij, 2))] = Gij
+            G[rows(i), rows(j)] = M.gram[ws.up[i, k]] * Kij
         end
-        sel = selection === nothing ? _greedy_select(G) : selection[k]
-        length(sel) == ws.mult[k] ||
-            throw(_SelectionError(rep, w, length(sel), ws.mult[k]))
+        sel = st.exact_selection ? _exact_selection(M.ws.irrep, k) : _greedy_select(G)
+        length(sel) == m || throw(_SelectionError(M.ws.irrep, ws.weights[k], length(sel), m))
         GS = G[sel, sel]
-        if orthonormal
-            R = cholesky(Symmetric(GS)).U
-            Y = transpose(R) \ G[sel, :]               # all candidates in the new orthonormal basis
-            for i in ups
-                cols = (start[i] + 1):(start[i] + ws.mult[ws.up[i, k]])
-                F[i, k] = Y[:, cols]
-                E[i, k] = Matrix(transpose(F[i, k]))
+        X = _solve(GS, G[sel, :])
+        M.gram[k] = GS
+        for i in ups
+            M.F[i, k] = X[:, rows(i)]
+            Ei = zeros(T, ws.mult[ws.up[i, k]], m)
+            for (c, s) in enumerate(sel)
+                (j, v) = cands[s]
+                Ei[:, c] = K[(i, j)][:, v]
             end
-        else
-            X = _solve(GS, G[sel, :])
-            gram[k] = GS
-            for i in ups
-                cols = (start[i] + 1):(start[i] + ws.mult[ws.up[i, k]])
-                F[i, k] = X[:, cols]
-                Ei = zeros(T, ws.mult[ws.up[i, k]], ws.mult[k])
-                for (m, s) in enumerate(sel)
-                    (j, v) = cands[s]
-                    Ei[:, m] = K[(i, j)][:, v]
-                end
-                E[i, k] = Ei
-            end
+            M.E[i, k] = Ei
         end
-        prov[k] = cands[sel]
     end
-    return IrrepModule{T}(ws, :lowering, F, E, gram, prov, Dict{Symbol, Any}(), ReentrantLock())
+    M.provenance[k] = cands[sel]
+    return nothing
 end
+
+"""
+    _lowering_module(rep, T; orthonormal, exact_selection) -> IrrepModule{T}
+
+The complete module V(rep) in the lowering basis (see the conventions at the top of
+this file).  With `exact_selection = true` the basis choice of every weight space is
+taken from the module over the reference prime.
+"""
+_lowering_module(rep::Irrep, ::Type{T}; kwargs...) where {T} =
+    _ensure_all!(_new_lowering_module(rep, T; kwargs...))
 
 struct _SelectionError <: Exception
     rep::Irrep
@@ -212,32 +315,18 @@ Base.showerror(io::IO, e::_SelectionError) =
           "vectors, expected $(e.expected)")
 
 """
-    _exact_selection(rep) -> Vector{Vector{Int}}
+    _exact_selection(rep, k) -> Vector{Int}
 
-The greedy basis choice of every weight space, decided in exact arithmetic modulo a
-large prime (a false dependence would show up as a wrong multiplicity, which is
-checked against Freudenthal's formula).
+The greedy basis choice of weight space `k` (positions among its candidates),
+decided in exact arithmetic modulo a large prime (a false dependence would show up
+as a wrong multiplicity, which is checked against Freudenthal's formula).
 """
-function _exact_selection(rep::Irrep)
-    M = irrep_module(rep; T = Fp{_P61})
-    ws = M.ws
-    out = Vector{Vector{Int}}(undef, length(ws))
-    out[1] = Int[]
-    for k in 2:length(ws)
-        # recover candidate positions from provenance
-        n = size(ws.up, 1)
-        pos = Dict{Tuple{Int, Int}, Int}()
-        c = 0
-        for i in 1:n
-            ws.up[i, k] == 0 && continue
-            for u in 1:ws.mult[ws.up[i, k]]
-                c += 1
-                pos[(i, u)] = c
-            end
-        end
-        out[k] = [pos[p] for p in M.provenance[k]]
-    end
-    return out
+function _exact_selection(rep::Irrep, k::Int)
+    k == 1 && return Int[]
+    M = _ensure!(_module(rep, :lowering, Fp{_P61}), k)
+    _, cands, _ = _candidates(M.ws, k)
+    pos = Dict(c => p for (p, c) in enumerate(cands))
+    return [pos[p] for p in M.provenance[k]]
 end
 
 # ---------------------------------------------------------------------------
@@ -246,6 +335,16 @@ end
 
 const _MODULE_CACHE = Dict{Tuple{LieAlgebra, Vector{Int}, Symbol, DataType}, Any}()
 const _MODULE_LOCK = ReentrantLock()
+
+# the cached (possibly partially built) module
+function _module(rep::Irrep, basis::Symbol, ::Type{T}) where {T}
+    key = (rep.algebra, rep.dynkin_labels, basis, T)
+    lock(_MODULE_LOCK) do
+        get!(_MODULE_CACHE, key) do
+            _new_module(rep, basis, T)
+        end
+    end::IrrepModule{T}
+end
 
 """
     irrep_module(rep::Irrep; basis = :lowering, T = Float64) -> IrrepModule
@@ -260,32 +359,17 @@ Explicit module for `rep` with matrices of the simple-root generators.
 `Rational{BigInt}` or `Fp{P}` give the exact, unnormalised lowering basis (with its
 Gram matrices).
 """
-function irrep_module(rep::Irrep; basis::Symbol = :lowering, T::Type = Float64)
-    key = (rep.algebra, rep.dynkin_labels, basis, T)
-    lock(_MODULE_LOCK) do
-        get!(_MODULE_CACHE, key) do
-            _build_module(rep, basis, T)
-        end
-    end::IrrepModule{T}
-end
+irrep_module(rep::Irrep; basis::Symbol = :lowering, T::Type = Float64) =
+    _ensure_all!(_module(rep, basis, T))
 
-function _build_module(rep::Irrep, basis::Symbol, ::Type{T}) where {T}
+function _new_module(rep::Irrep, basis::Symbol, ::Type{T}) where {T}
     if basis == :lowering
-        if _isfloat(T)
-            try
-                return _lowering_module(rep, T)
-            catch err
-                err isa _SelectionError || rethrow()
-                return _lowering_module(rep, T; selection = _exact_selection(rep))
-            end
-        end
+        _isfloat(T) && return _new_lowering_module(rep, T)
         # Over other primes, reuse the selection decided modulo the reference prime 2⁶¹ − 1,
         # so that every prime computes residues of the same canonical (rational) basis; a
         # selection that is singular modulo P then fails in the exact solve.
-        if T <: Fp && T !== Fp{_P61}
-            return _lowering_module(rep, T; orthonormal = false, selection = _exact_selection(rep))
-        end
-        return _lowering_module(rep, T; orthonormal = false)
+        exact_selection = T <: Fp && T !== Fp{_P61}
+        return _new_lowering_module(rep, T; orthonormal = false, exact_selection)
     elseif basis == :gelfand_tsetlin
         return _gt_module(rep, T)
     else
@@ -296,7 +380,8 @@ end
 """
     clear_recoupling_cache!()
 
-Empty the caches of modules, intertwiners and recoupling symbols.
+Empty the in-memory caches of modules, intertwiners and recoupling symbols (the
+on-disk cache, if enabled, is left alone; see [`clear_disk_cache!`](@ref)).
 """
 function clear_recoupling_cache!()
     lock(_MODULE_LOCK) do

@@ -151,6 +151,104 @@ function _greedy_select(G::AbstractMatrix{T}) where {T}
 end
 
 """
+    _aux_basis(G, m) -> Y
+
+For the Gram matrix `G` (n × n, rank `m`) of a family of vectors, their coordinates
+`Y` (m × n, `YᵀY ≈ G`) in a well-conditioned orthonormal basis of their span.
+
+LAPACK floats use the eigenbasis, computed by divide and conquer: Julia's default
+symmetric eigensolver (MRRR, `syevr`) can return eigenvectors that are far from
+orthogonal for clustered eigenvalues (2e-5 for a degenerate pair in so(9)), which
+would corrupt the module.  Other floats (`BigFloat`) use pivoted Cholesky.
+"""
+function _aux_basis(G::AbstractMatrix{T}, m::Int) where {T <: Union{Float32, Float64}}
+    E = eigen(Symmetric(G); alg = LinearAlgebra.DivideAndConquer())
+    n = size(G, 1)
+    idx = n:-1:(n - m + 1)                       # eigenvalues come in ascending order
+    λ = E.values[idx]
+    _check_aux_rank(λ[end], λ[1], (n - m >= 1) ? E.values[n - m] : zero(T), m, T)
+    return Diagonal(sqrt.(λ)) * transpose(E.vectors[:, idx])
+end
+function _aux_basis(G::AbstractMatrix{T}, m::Int) where {T <: AbstractFloat}
+    n = size(G, 1)
+    A = Matrix{T}(G)
+    Y = zeros(T, m, n)
+    d = [A[j, j] for j in 1:n]
+    used = falses(n)
+    first_pivot = zero(T)
+    for t in 1:m
+        j = 0; best = -one(T)
+        for l in 1:n
+            !used[l] && d[l] > best && (best = d[l]; j = l)
+        end
+        t == 1 && (first_pivot = best)
+        _check_aux_rank(best, first_pivot, zero(T), m, T)
+        used[j] = true
+        s = sqrt(best)
+        for l in 1:n
+            Y[t, l] = A[j, l] / s
+        end
+        for l in 1:n, c in 1:n
+            A[l, c] -= Y[t, l] * Y[t, c]
+        end
+        for l in 1:n
+            d[l] = A[l, l]
+        end
+    end
+    return Y
+end
+
+struct _AuxRankError <: Exception
+    msg::String
+end
+Base.showerror(io::IO, e::_AuxRankError) = print(io, e.msg)
+
+_check_aux_rank(λm, λ1, λnext, m, ::Type{T}) where {T} =
+    λm > _tol(T) * max(λ1, one(T)) ||
+        throw(_AuxRankError("candidate Gram matrix has numerical rank below the multiplicity $m " *
+                            "(pivot $λm vs largest $λ1)"))
+
+"""
+    _confident_greedy_select(Z, m) -> Union{Vector{Int}, Nothing}
+
+Floating-point greedy selection on the columns of `Z` (a column is taken iff it is
+independent of the columns taken before it), returned only when the decision is
+unambiguous: exactly `m` columns taken, each with a squared relative residual
+sin²θ > 1e-6 against the earlier ones, and every skipped column with sin²θ < 1e-12
+(or negligible norm).  Otherwise `nothing`, and the caller decides exactly.
+"""
+function _confident_greedy_select(Z::AbstractMatrix{T}, m::Int) where {T <: AbstractFloat}
+    n = size(Z, 2)
+    # symmetric Gaussian elimination (Schur complements), keeping the original norms
+    W = Matrix{T}(transpose(Z) * Z)
+    norms = [W[j, j] for j in 1:n]
+    scale = maximum(norms; init = zero(T))
+    sel = Int[]
+    for j in 1:n
+        d = W[j, j]
+        if norms[j] <= 1e-20 * scale
+            continue                     # (numerically) zero candidate
+        end
+        r = d / norms[j]
+        if r > 1e-6
+            push!(sel, j)
+        elseif r < 1e-12
+            continue
+        else
+            return nothing               # ambiguous
+        end
+        for k in (j + 1):n
+            f = W[k, j] / d
+            iszero(f) && continue
+            for l in (j + 1):n
+                W[k, l] -= f * W[j, l]
+            end
+        end
+    end
+    return length(sel) == m ? sel : nothing
+end
+
+"""
     _solve(A, B) -> X
 
 Solve `A X = B` for square nonsingular `A`.

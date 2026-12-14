@@ -124,7 +124,8 @@ function _gt_module(rep::Irrep, ::Type{T}) where {T}
         F[l, k] = Matrix(transpose(El))
     end
     prov = [Tuple{Int, Int}[] for _ in 1:nw]
-    M = IrrepModule{T}(ws, :gelfand_tsetlin, F, E, Matrix{T}[], prov, Dict{Symbol, Any}(), ReentrantLock())
+    M = IrrepModule{T}(ws, :gelfand_tsetlin, F, E, Matrix{T}[], prov, Dict{Symbol, Any}(), ReentrantLock(),
+                       Ref(nw), Ref{Any}(nothing))
     M.cache[:patterns] = byweight
     return M
 end

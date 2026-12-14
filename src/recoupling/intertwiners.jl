@@ -98,6 +98,7 @@ function _raise_left_inverse(M::IrrepModule{T}, k::Int) where {T}
     lock(M.lock) do
         cache = get!(() -> Dict{Int, Matrix{T}}(), M.cache, :raise_linv)::Dict{Int, Matrix{T}}
         get!(cache, k) do
+            _ensure!(M, k)
             ws = M.ws
             A = reduce(vcat, (M.E[i, k] for i in 1:size(ws.up, 1) if ws.up[i, k] != 0))
             _left_inverse(A)
@@ -110,6 +111,7 @@ function _lower_right_inverse(M::IrrepModule{T}, k::Int) where {T}
     lock(M.lock) do
         cache = get!(() -> Dict{Int, Matrix{T}}(), M.cache, :lower_rinv)::Dict{Int, Matrix{T}}
         get!(cache, k) do
+            _ensure!(M, k)
             ws = M.ws
             S = reduce(hcat, (M.F[i, k] for i in 1:size(ws.up, 1) if ws.up[i, k] != 0))
             _right_inverse(S)
@@ -131,6 +133,7 @@ function _highest_weight_vectors(Ma::IrrepModule{T}, Mb::IrrepModule{T}, c::Vect
     a = wa.irrep.dynkin_labels
     n = length(a)
     L = PairLayout(wa, wb, c)
+    _ensure!(Ma, L.ka); _ensure!(Mb, L.kb)
     kb0 = get(wb.index, c .- a, 0)
     (kb0 == 0 || isempty(L.ka) || L.ka[1] != 1) && return L, zeros(T, L.total, 0), T[], Int[]
     mb0 = wb.mult[kb0]
@@ -276,7 +279,9 @@ end
 function _layout(X::Intertwiner, kc::Int)
     lock(X.lock) do
         get!(X.layouts, kc) do
-            PairLayout(X.Ma.ws, X.Mb.ws, X.Mc.ws.weights[kc])
+            L = PairLayout(X.Ma.ws, X.Mb.ws, X.Mc.ws.weights[kc])
+            _ensure!(X.Ma, L.ka); _ensure!(X.Mb, L.kb); _ensure!(X.Mc, kc)
+            L
         end
     end
 end
@@ -380,7 +385,8 @@ function intertwiner(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, T:
     key = (a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, basis, T)
     found = lock(() -> get(_INTERTWINER_CACHE, key, nothing), _INTERTWINER_LOCK)
     found === nothing || return found::Intertwiner{T}
-    X = Intertwiner(irrep_module(a; basis, T), irrep_module(b; basis, T), irrep_module(c; basis, T))
+    # modules are built lazily: only the weight spaces the computation touches
+    X = Intertwiner(_module(a, basis, T), _module(b, basis, T), _module(c, basis, T))
     lock(_INTERTWINER_LOCK) do
         get!(_INTERTWINER_CACHE, key, X)
     end::Intertwiner{T}

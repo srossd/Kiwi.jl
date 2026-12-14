@@ -35,4 +35,12 @@ SqrtRational
 ```@docs
 tensorkit_sector
 clear_recoupling_cache!
+enable_disk_cache!
+disable_disk_cache!
+clear_disk_cache!
+disk_cache_info
 ```
+
+Modules are built lazily, by depth: a recoupling symbol only builds the weight spaces
+it touches (for an F-symbol with small `b`, `c`, the top layers of `a`, `e`, `d`).
+`irrep_module` and `generators` always return complete modules.
