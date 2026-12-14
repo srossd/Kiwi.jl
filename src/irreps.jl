@@ -242,15 +242,15 @@ commutator. For any simple Lie algebra, the adjoint has highest weight equal to 
 highest root, which can be expressed in Dynkin labels.
 
 # Dynkin labels for adjoint representations
-- A_n: [1, 0, ..., 0, 1] (highest root)
-- B_n: [0, 1, 0, ..., 0] (second fundamental weight)
-- C_n: [2, 0, ..., 0] (twice the first fundamental weight)
-- D_n: [0, 1, 0, ..., 0] (second fundamental weight)
-- E_6: [0, 0, 0, 0, 0, 1] (sixth fundamental weight)
-- E_7: [1, 0, 0, 0, 0, 0, 0] (first fundamental weight)
-- E_8: [0, 0, 0, 0, 0, 0, 1, 0] (seventh fundamental weight)
-- F_4: [1, 0, 0, 0] (first fundamental weight)
-- G_2: [0, 1] (second fundamental weight)
+- `A_n`: `[1, 0, ..., 0, 1]` (highest root)
+- `B_n`: `[0, 1, 0, ..., 0]` (second fundamental weight)
+- `C_n`: `[2, 0, ..., 0]` (twice the first fundamental weight)
+- `D_n`: `[0, 1, 0, ..., 0]` (second fundamental weight)
+- `E_6`: `[0, 0, 0, 0, 0, 1]` (sixth fundamental weight)
+- `E_7`: `[1, 0, 0, 0, 0, 0, 0]` (first fundamental weight)
+- `E_8`: `[0, 0, 0, 0, 0, 0, 1, 0]` (seventh fundamental weight)
+- `F_4`: `[1, 0, 0, 0]` (first fundamental weight)
+- `G_2`: `[0, 1]` (second fundamental weight)
 
 # References
 - Fulton & Harris, "Representation Theory" (1991), Section 21.1

@@ -162,12 +162,25 @@ orthogonal for clustered eigenvalues (2e-5 for a degenerate pair in so(9)), whic
 would corrupt the module.  Other floats (`BigFloat`) use pivoted Cholesky.
 """
 function _aux_basis(G::AbstractMatrix{T}, m::Int) where {T <: Union{Float32, Float64}}
-    E = eigen(Symmetric(G); alg = LinearAlgebra.DivideAndConquer())
+    values, vectors = _symeig_divide_and_conquer(G)
     n = size(G, 1)
     idx = n:-1:(n - m + 1)                       # eigenvalues come in ascending order
-    λ = E.values[idx]
-    _check_aux_rank(λ[end], λ[1], (n - m >= 1) ? E.values[n - m] : zero(T), m, T)
-    return Diagonal(sqrt.(λ)) * transpose(E.vectors[:, idx])
+    λ = values[idx]
+    _check_aux_rank(λ[end], λ[1], (n - m >= 1) ? values[n - m] : zero(T), m, T)
+    return Diagonal(sqrt.(λ)) * transpose(vectors[:, idx])
+end
+
+# (eigenvalues in ascending order, eigenvectors) of a real symmetric matrix by divide
+# and conquer (LAPACK syevd); the `alg` keyword of `eigen` needs Julia 1.12
+function _symeig_divide_and_conquer(G::AbstractMatrix{T}) where {T <: Union{Float32, Float64}}
+    @static if VERSION >= v"1.12.0-"
+        E = eigen(Symmetric(G); alg = LinearAlgebra.DivideAndConquer())
+        return E.values, E.vectors
+    elseif isdefined(LinearAlgebra.LAPACK, :syevd!)
+        return LinearAlgebra.LAPACK.syevd!('V', 'U', Matrix{T}(G))
+    else
+        return LinearAlgebra.LAPACK.syev!('V', 'U', Matrix{T}(G))   # QR iteration, also accurate
+    end
 end
 function _aux_basis(G::AbstractMatrix{T}, m::Int) where {T <: AbstractFloat}
     n = size(G, 1)
