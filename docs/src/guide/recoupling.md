@@ -183,3 +183,55 @@ Fsymbol(s, s, s, s, s, s)
 Kiwi's sectors pass TensorKitSectors' own test suite: pentagon, hexagon, triangle,
 unitarity, and the fusion-tensor/F-symbol consistency of the A, B and
 Frobenius–Schur data.
+
+## Performance and accuracy
+
+### Lazily built modules
+
+A module is built one depth layer at a time, and only as deep as a computation
+needs.  A recoupling symbol touches only the weight spaces of its irreps near their
+highest weights: for ``F^{a\,b\,c}_d[e, f]`` the contraction is on the highest-weight
+vector of ``d``, so with small ``b`` and ``c`` (for example two adjoints) only the top
+layers of ``a``, ``d`` and ``e`` are built.  For ``\mathfrak{so}(9)`` with ``a = d =
+[0,1,0,2]`` and ``e = [0,2,0,2]`` that is depth 14 of 48, and the F-symbol costs about
+a tenth of building the full modules.  A partially built module agrees exactly with the
+complete one on every weight space it has; [`irrep_module`](@ref),
+[`generators`](@ref) and [`fusion_tensor`](@ref) always use complete modules.
+
+### Floating-point accuracy
+
+The floating-point lowering basis is the Gram–Schmidt orthonormalisation of a fixed,
+often badly conditioned family of candidates, and a weight space is computed from the
+ones above it.  Running that recursion directly in the canonical basis amplifies
+rounding error at every depth.  Kiwi instead runs it in a well-conditioned auxiliary
+orthonormal basis of each weight space (the eigenbasis of the candidates' Gram
+matrix) and obtains the canonical basis by one orthogonal rotation per weight space.
+The basis is the same; only the rounding differs.  Against 256-bit references, the
+Float64 generators of ``G_2`` ``[1,3]`` and ``[0,4]`` agree to ``10^{-11}`` and
+``7·10^{-11}``, and those of ``\mathfrak{so}(9)`` ``[0,2,0,2]`` to ``3·10^{-12}``.  For more
+digits use `T = BigFloat`; for exact values, `T = Rational{BigInt}`.
+
+Each construction step involves only small dense matrices.  On a busy machine,
+multithreaded BLAS can make these much slower than a single thread (20× in one
+measurement on an oversubscribed 16-core machine).  If Kiwi runs alongside other
+jobs, set `BLAS.set_num_threads(1)` (or `OPENBLAS_NUM_THREADS=1`).
+
+### On-disk cache
+
+F- and R-symbols, in every scalar type (exact ones included), can be kept across
+sessions:
+
+```julia
+enable_disk_cache!()            # or enable_disk_cache!(; dir = "...")
+fsymbol(a, a, a, a, a, a)       # stored on first computation, read back in later sessions
+disk_cache_info()               # (; enabled, dir, files, bytes)
+disable_disk_cache!()           # stop using it (files are kept)
+clear_disk_cache!()             # delete the cached files
+```
+
+The default directory is a scratch space in the Julia depot, overridable with the
+`KIWI_CACHE_DIR` environment variable.  Entries are keyed by the algebra, the Dynkin
+labels, the basis and the scalar type, together with a format version that is
+bumped whenever a convention changes, so stale entries are never mixed with new
+ones.  Writes are atomic, so several processes can share a directory.
+[`clear_recoupling_cache!`](@ref) empties only the in-memory caches.

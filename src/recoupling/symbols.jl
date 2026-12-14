@@ -188,6 +188,10 @@ size `(N^{ab}_e, N^{ec}_d, N^{bc}_f, N^{af}_d)` relating the fusion trees
   (including `Fp{P}`), as a named tuple `(F, norms)` with `F::Array{T, 4}` and
   `norms = (nᵃᵇₑ, nᵉᶜ_d, nᵇᶜ_f, nᵃᶠ_d)` the squared norms of the four vertices.  Then
   `F_unitary[μ, ν, κ, λ] = F[μ, ν, κ, λ] / √(nᵃᵇₑ[μ] nᵉᶜ_d[ν] nᵇᶜ_f[κ] nᵃᶠ_d[λ])`.
+
+Only the weight spaces the contraction touches are built (see *Performance and
+accuracy* in the recoupling guide).  Results are memoised, and kept across sessions
+when the on-disk cache is on ([`enable_disk_cache!`](@ref)).
 """
 function fsymbol(a::Irrep, b::Irrep, c::Irrep, d::Irrep, e::Irrep, f::Irrep;
                  basis::Symbol = :lowering, T::Type = Float64, normalized::Bool = true)
@@ -228,6 +232,8 @@ maps the intertwiner μ of `c → a ⊗ b` to `Σ_ν R[μ, ν]` times the intert
 `normalized = false` returns `(R, norms)` in the rational gauge, for any `T`, with
 `norms = (nᵃᵇ_c, nᵇᵃ_c)` and `R_unitary[μ, ν] = R[μ, ν] / √(nᵃᵇ_c[μ] nᵇᵃ_c[ν])`.
 With `T = Rational{BigInt}` and `normalized = true` the entries are `SqrtRational`.
+Results are memoised, and kept across sessions when the on-disk cache is on
+([`enable_disk_cache!`](@ref)).
 """
 function rsymbol(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, T::Type = Float64,
                  normalized::Bool = true)

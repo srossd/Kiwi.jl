@@ -2,11 +2,11 @@
 
 ## Installation
 
-Install Kiwi.jl using Julia's package manager:
+Kiwi.jl is not yet registered; install it from GitHub with Julia's package manager:
 
 ```julia
 using Pkg
-Pkg.add("Kiwi")
+Pkg.add(url = "https://github.com/srossd/Kiwi.jl")
 ```
 
 ## Basic Usage

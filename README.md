@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/src/assets/logo.svg" alt="Kiwi.jl logo: a kiwi pressing its foot against the screen, with a birdtrack diagram on its sole" width="260">
+</p>
+
 # Kiwi.jl
 
 [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://srossd.github.io/Kiwi.jl/)
@@ -139,8 +143,15 @@ available as well (`basis = :gelfand_tsetlin`).  With TensorKitSectors loaded,
 `tensorkit_sector(g)` makes the irreps of `g` a TensorKit sector; they pass
 TensorKitSectors' sector test suite.
 
-Compared with [SUNRepresentations.jl](https://github.com/QuantumKitHub/SUNRepresentations.jl)
-0.4 (no caches, same machine): SU(5) `1024 ⊗ 24 → 1024` Clebsch–Gordan
-coefficients take 0.09 s in Kiwi and 1.9 s in SUNRepresentations, SU(6)
-`3675 ⊗ 35 → 3675` 0.75 s and 33 s, and the F-symbol
-F^{1024, 24, 24}_{1024}[1024, 24] 0.006 s and 4.4 s.
+Modules are built lazily, one depth layer at a time: a symbol only builds the weight
+spaces it touches, so an F-symbol such as F^{a, ad, ad}_d with large `a`, `d` costs a
+small fraction of the full modules.  The floating-point construction is numerically
+stable at large depth (it agrees with 256-bit references to ~1e-10 for the deepest
+weight spaces tested).  F- and R-symbols can be kept across sessions with an on-disk
+cache:
+
+```julia
+enable_disk_cache!()                 # default: a scratch space in the Julia depot, or $KIWI_CACHE_DIR
+fsymbol(a, a, a, a, a, a)            # computed once, then read from disk in later sessions
+disk_cache_info()                    # (; enabled, dir, files, bytes)
+```
