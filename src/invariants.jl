@@ -1,12 +1,17 @@
 """
-    dimension(rep::Irrep)
+    dimension(rep::Irrep) -> Union{Int, BigInt}
 
 Compute the dimension of an irreducible representation using Weyl's dimension formula:
 dim(λ) = ∏_{α > 0} (λ+ρ, α) / (ρ, α)
 where the product is over all positive roots α, and ρ is the Weyl vector.
+
+The formula is evaluated exactly.  The result is an `Int` when it fits, and a `BigInt`
+when it exceeds `typemax(Int)` (for example Spin(16) `[0,0,0,0,0,2,4,8]`,
+dimension ≈ 9.9·10¹⁸).
 """
 function dimension(rep::Irrep)
-    return Int(_dimension(algebra_data(rep.algebra), rep.dynkin_labels))
+    d = _dimension(algebra_data(rep.algebra), rep.dynkin_labels)
+    return d <= typemax(Int) ? Int(d) : d
 end
 
 """

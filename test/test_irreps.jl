@@ -302,4 +302,16 @@ using Kiwi
         @test dimension_label(Irrep(so8, 1, 0, 0, 1)) == "56_c"
         @test dimension_label(Irrep(so8, 0, 0, 1, 1)) == "56_v"
     end
+
+    @testset "Dimensions beyond typemax(Int)" begin
+        # su(3) [n, n] has dimension (n + 1)³, which crosses 2⁶³ between these two n
+        n = 2^21 - 2
+        @test dimension(Irrep(SU(3), n, n)) === (n + 1)^3            # fits: Int
+        d = dimension(Irrep(SU(3), n + 1, n + 1))
+        @test d isa BigInt && d == big(n + 2)^3                       # 2⁶³ exactly
+        r = Irrep(SO(16), [0, 0, 0, 0, 0, 2, 4, 8])
+        @test dimension(r) isa BigInt
+        @test dimension(r) == 9893822735588220000
+        @test dimension(Rep(r.algebra, r => 2, Irrep(SO(16), zeros(Int, 8)) => 1)) == 2 * dimension(r) + 1
+    end
 end
