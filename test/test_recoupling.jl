@@ -2,6 +2,7 @@ using Test
 using Kiwi
 using LinearAlgebra
 using SparseArrays
+using Random
 
 const RK = Kiwi
 
@@ -577,6 +578,25 @@ end
         Fx = fsymbol(Irrep(g2, 1, 2), Irrep(g2, 0, 1), Irrep(g2, 0, 1), Irrep(g2, 1, 2), Irrep(g2, 1, 3), Irrep(g2, 0, 0);
                      T = Rational{BigInt})
         @test F ≈ Float64.(Fx) atol = 1e-10
+    end
+
+    @testset "Float linear algebra helpers" begin
+        # left inverses by QR agree with the pseudo-inverse (no iterative SVD: LAPACK's
+        # gesdd occasionally fails to converge, which broke E₆ and E₇ F-symbols)
+        rng = Random.Xoshiro(7)
+        for (m, n) in ((5, 3), (40, 17), (3, 3))
+            A = randn(rng, m, n)
+            @test RK._left_inverse(A) ≈ pinv(A) atol = 1e-11
+        end
+        B = randn(rng, 10, 3); B = hcat(B, B[:, 1] + B[:, 2])     # rank-deficient: falls back
+        @test RK._left_inverse(B) ≈ pinv(B) atol = 1e-12
+        @test size(RK._left_inverse(zeros(4, 0))) == (0, 4)
+        A = randn(rng, 12, 7)
+        F = RK._svd(A; full = true)
+        @test F.U * vcat(Diagonal(F.S), zeros(5, 7)) * F.Vt ≈ A
+        G = A' * A
+        λ, V = RK._symeig_divide_and_conquer(G)
+        @test issorted(λ) && V * Diagonal(λ) * V' ≈ G
     end
 
     @testset "Lazily built modules" begin

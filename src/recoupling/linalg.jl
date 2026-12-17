@@ -173,14 +173,17 @@ end
 # (eigenvalues in ascending order, eigenvectors) of a real symmetric matrix by divide
 # and conquer (LAPACK syevd); the `alg` keyword of `eigen` needs Julia 1.12
 function _symeig_divide_and_conquer(G::AbstractMatrix{T}) where {T <: Union{Float32, Float64}}
-    @static if VERSION >= v"1.12.0-"
-        E = eigen(Symmetric(G); alg = LinearAlgebra.DivideAndConquer())
-        return E.values, E.vectors
-    elseif isdefined(LinearAlgebra.LAPACK, :syevd!)
-        return LinearAlgebra.LAPACK.syevd!('V', 'U', Matrix{T}(G))
-    else
-        return LinearAlgebra.LAPACK.syev!('V', 'U', Matrix{T}(G))   # QR iteration, also accurate
+    try
+        @static if VERSION >= v"1.12.0-"
+            E = eigen(Symmetric(G); alg = LinearAlgebra.DivideAndConquer())
+            return E.values, E.vectors
+        elseif isdefined(LinearAlgebra.LAPACK, :syevd!)
+            return LinearAlgebra.LAPACK.syevd!('V', 'U', Matrix{T}(G))
+        end
+    catch err
+        err isa LinearAlgebra.LAPACKException || rethrow()   # no convergence: fall through
     end
+    return LinearAlgebra.LAPACK.syev!('V', 'U', Matrix{T}(G))   # QR iteration, also accurate
 end
 function _aux_basis(G::AbstractMatrix{T}, m::Int) where {T <: AbstractFloat}
     n = size(G, 1)
@@ -341,7 +344,7 @@ attached to the reduced row echelon form.  Floats: from the SVD.
 function _nullspace(A::AbstractMatrix{T}) where {T <: AbstractFloat}
     m, n = size(A)
     (m == 0 || n == 0) && return Matrix{T}(I, n, n)
-    F = svd(Matrix(A); full = true)
+    F = _svd(Matrix(A); full = true)
     tol = _tol(T) * max(1, maximum(F.S; init = zero(T)))
     r = count(>(tol), F.S)
     return Matrix(F.V[:, (r + 1):n])
@@ -369,9 +372,43 @@ A left inverse (`L * A = I`) of a matrix with full column rank.  On a consistent
 system `A X = B` every left inverse gives the same `X = L B`.
 """
 function _left_inverse(A::AbstractMatrix{T}) where {T <: AbstractFloat}
-    size(A, 2) == 0 && return zeros(T, 0, size(A, 1))
-    return pinv(Matrix(A))
+    m, n = size(A)
+    n == 0 && return zeros(T, 0, m)
+    # Thin QR, A = QR: for full column rank pinv(A) = (AᵀA)⁻¹Aᵀ = R⁻¹Qᵀ, the same left
+    # inverse, without an iterative SVD (LAPACK's gesdd, used by pinv, occasionally
+    # fails to converge: LAPACKException(1) in E₆ and E₇ F-symbols).
+    if m >= n
+        F = qr(Matrix{T}(A))
+        R = UpperTriangular(Matrix{T}(F.R))
+        d = abs.(diag(R))
+        if minimum(d) > eps(T) * max(m, n) * maximum(d)
+            return R \ Matrix{T}(transpose(Matrix{T}(F.Q)))
+        end
+    end
+    # numerically rank-deficient (should not happen for the matrices used here):
+    # the pseudo-inverse, with a robust SVD
+    S = _svd(Matrix{T}(A))
+    tol = eps(T) * max(m, n) * maximum(S.S; init = zero(T))
+    Sinv = [s > tol ? inv(s) : zero(T) for s in S.S]
+    return S.V * Diagonal(Sinv) * S.U'
 end
+
+"""
+    _svd(A; full = false)
+
+`svd(A; full)`, retrying with the QR-iteration algorithm (LAPACK gesvd) when the
+default divide-and-conquer algorithm (gesdd) fails to converge, which it occasionally
+does on matrices that are not otherwise problematic.
+"""
+function _svd(A::AbstractMatrix{T}; full::Bool = false) where {T <: Union{Float32, Float64}}
+    try
+        return svd(A; full)
+    catch err
+        err isa LinearAlgebra.LAPACKException || rethrow()
+        return svd(A; full, alg = LinearAlgebra.QRIteration())
+    end
+end
+_svd(A::AbstractMatrix; full::Bool = false) = svd(A; full)
 function _left_inverse(A::AbstractMatrix{T}) where {T}
     m, n = size(A)
     n == 0 && return zeros(T, 0, m)
