@@ -284,8 +284,9 @@ irreps(X::ProductRep) = collect(X.components)
 dimension(X::ProductRep) = isempty(X.components) ? 0 :
     _narrow(sum(big(dimension(R)) * m for (R, m) in X.components))
 conjugate(X::ProductRep) = _product_rep(X.algebra, Dict{ProductIrrep, BigInt}(conjugate(R) => m for (R, m) in X.components))
-Base.:(==)(a::ProductRep, b::ProductRep) = a.algebra == b.algebra &&
-    Dict(k => big(v) for (k, v) in a.components if !iszero(v)) == Dict(k => big(v) for (k, v) in b.components if !iszero(v))
+_nonzero_components(X::ProductRep) = Dict{ProductIrrep, BigInt}(R => big(m) for (R, m) in X.components if !iszero(m))
+Base.:(==)(a::ProductRep, b::ProductRep) = a.algebra == b.algebra && _nonzero_components(a) == _nonzero_components(b)
+Base.hash(X::ProductRep, h::UInt) = hash((:ProductRep, X.algebra, _nonzero_components(X)), h)
 
 function Base.:+(a::ProductRep, b::ProductRep)
     a.algebra == b.algebra || error("Representations must be of the same algebra")

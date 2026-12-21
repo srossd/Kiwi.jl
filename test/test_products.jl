@@ -15,6 +15,21 @@ _labels(X) = sort([(dimension_label(R), Int(m)) for (R, m) in X.components])
     @test Irrep(SU(3), [1, 0]) isa AbstractIrrep
 end
 
+@testset "Rep equality" begin
+    a, b = Irrep(SU(3), [1, 0]), Irrep(SU(3), [0, 1])
+    X = tensor_product(a, b)
+    @test X == Rep(SU(3), Irrep(SU(3), [0, 0]) => 1, Irrep(SU(3), [1, 1]) => 1)
+    @test X == tensor_product(b, a)
+    @test X != Rep(Irrep(SU(3), [1, 1]))
+    @test X != 2 * X
+    @test Rep(SU(3), Dict{Irrep, BigInt}(a => big(2))) == Rep(SU(3), Dict{Irrep, Int}(a => 2))
+    @test Rep(SU(3), Dict{Irrep, Int}(a => 1, b => 0)) == Rep(a)        # zero entries are ignored
+    @test hash(Rep(SU(3), Dict{Irrep, BigInt}(a => big(2)))) == hash(Rep(SU(3), Dict{Irrep, Int}(a => 2)))
+    @test hash(Rep(SU(3), Dict{Irrep, Int}(a => 1, b => 0))) == hash(Rep(a))
+    @test Rep(Irrep(SU(2), [1])) != Rep(Irrep(SU(3), [1, 0]))
+    @test length(Set([X, tensor_product(b, a)])) == 1
+end
+
 @testset "u(1) factors" begin
     Y = U1(:Y; normalization = 3//5)
     @test lie_rank(Y) == 1
@@ -149,7 +164,7 @@ end
     # decompose_character agrees with the fast paths
     r = Irrep(SU(3), [1, 1]); s = Irrep(SU(3), [2, 0])
     Wr, Mr = flat_character(Rep(r) ⊗ Rep(s))
-    @test decompose_character(SU(3), Wr, Mr).components == tensor_product(r, s).components
+    @test decompose_character(SU(3), Wr, Mr) == tensor_product(r, s)
     X = Q ⊗ Q
     @test decompose_character(G, flat_character(X)...) == X
 end
