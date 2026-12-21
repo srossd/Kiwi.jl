@@ -1,10 +1,18 @@
 """
+    AbstractLieAlgebra
+
+Supertype of all Lie algebras in Kiwi: simple algebras ([`LieAlgebra`](@ref)),
+abelian factors ([`U1`](@ref)) and direct sums ([`ProductAlgebra`](@ref)).
+"""
+abstract type AbstractLieAlgebra end
+
+"""
     LieAlgebra
 
 Represents a simple Lie algebra by its type and rank.
 Supported types: A, B, C, D (classical) and E, F, G (exceptional).
 """
-struct LieAlgebra
+struct LieAlgebra <: AbstractLieAlgebra
     series::Symbol  # :A, :B, :C, :D, :E, :F, :G
     rank::Int
     

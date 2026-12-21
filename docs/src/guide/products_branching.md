@@ -1,0 +1,139 @@
+# Products, u(1) Factors and Branching Rules
+
+## u(1) factors
+
+`U1` is the abelian algebra u(1).  It is a separate type from `LieAlgebra`, so the
+Weyl-group and Dynkin-label kernels of the simple algebras are not affected.
+Charges are exact and may be negative.  The charge type is a parameter: the default
+is `Rational{Int}` (whose arithmetic is overflow-checked), and `Rational{BigInt}` or
+`AffineCharge` are also available.
+
+```@example prod
+using Kiwi
+Y = U1(:Y; normalization = 3//5)      # GUT-normalized hypercharge
+q = U1Irrep(Y, -1//2)
+dynkin_index(q)                       # κ q² = 3/20
+```
+
+The normalization `κ` fixes the generator: the quadratic Casimir and Dynkin index
+of the charge-`q` irrep are `κ q²`, and the charge inner product is `2κ q q′`.
+This matches the simple-algebra convention, in which the fundamental of su(n) has
+index 1/2.  A generic dilatation `Δ₀ + k/2` is an `AffineCharge`:
+
+```@example prod
+Δ₀ = AffineCharge(:Δ₀)
+D = U1(:D; charge_type = AffineCharge)
+charge(tensor_product(U1Irrep(D, Δ₀ + 1//2), U1Irrep(D, Δ₀)))
+```
+
+## Product algebras
+
+`ProductAlgebra` (or `×`) stores its factors as a tuple.  You can create irreps by
+calling the algebra, with Dynkin labels for the simple factors and charges for the
+u(1)s:
+
+```@example prod
+G = SU(3) × SU(2) × Y
+Q = G([1, 0], [1], 1//6)
+dimension(Q), dimension_label(Q), conjugate(Q)
+```
+
+The following are computed factor by factor: dimension, conjugation, congruency
+class, Frobenius–Schur indicator, (lazy) characters and tensor products.  Casimirs
+and Dynkin indices give one value per factor.  The Dynkin index of factor `a` is
+`index(Rₐ) · ∏_{b≠a} dim R_b`:
+
+```@example prod
+quadratic_casimir(Q), dynkin_index(Q)
+```
+
+```@example prod
+Q ⊗ conjugate(Q)
+```
+
+The full Standard Model generation is anomaly free:
+
+```@example prod
+gen = G([1, 0], [1], 1//6) + G([0, 1], [0], -2//3) + G([0, 1], [0], 1//3) +
+      G([0, 0], [1], -1//2) + G([0, 0], [0], 1)
+anomaly_coefficient(gen, 3, 3, 3), anomaly_coefficient(gen, 3, 2, 2), anomaly_coefficient(gen, 3)
+```
+
+## Flattened weights
+
+A weight of a product is written as one vector: the factor weights are concatenated,
+and each u(1) contributes its charge as one extra coordinate.  The product Weyl group
+acts block by block (`reflect_to_dominant(G, x)`, `weyl_orbit(G, x)`,
+`is_dominant(G, x)`).  `flat_character` lists all weights of a representation, and
+`decompose_character` decomposes any Weyl-invariant character into irreps by
+repeatedly removing the highest weight.  The decomposition is slow, but it does not
+use any of the fast paths, so it serves as an independent check.  For example,
+`tensor_product(R1, R2; method = :character)` uses it.
+
+## Plethysms
+
+The plethysms of product irreps use Kronecker coefficients:
+`s_λ[V ⊠ W] = Σ g(λ,μ,ν) s_μ[V] ⊠ s_ν[W]`.  The plethysms of reducible representations
+use Littlewood–Richardson coefficients.  Both sets of coefficients are computed from
+the symmetric-group character tables (`kronecker_coefficient`,
+`littlewood_richardson_coefficient`).  `method = :character` instead builds the
+result on flattened weights.
+
+```@example prod
+symmetric_power(2, (SU(2) × SU(3))([1], [1, 0]))
+```
+
+## Branching rules
+
+An `Embedding` stores a projection matrix from flattened weights of the big algebra
+to flattened weights of the subalgebra.  `decompose(R, e)` projects the weights of
+`R` and then repeatedly removes the highest dominant weight together with the
+character of its irrep.
+
+Regular subalgebras are read off the extended Dynkin diagram.  Node `0` is the
+extended node, and each deleted node beyond the first contributes a u(1).  The
+normalization `κ` of each u(1) is induced from the big algebra.  For su(5), the
+standard hypercharge is a rescaling, and the GUT value κ = 3/5 then follows
+automatically:
+
+```@example prod
+e = levi_embedding(SU(5), [3])                 # = regular_embedding(SU(5), [0, 3])
+eY = change_u1_basis(e, fill(-1//6, 1, 1); names = [:Y])
+eY.target
+```
+
+```@example prod
+decompose(Irrep(SU(5), [0, 0, 0, 1]), eY)      # 5̄ = (3̄,1)_{1/3} ⊕ (1,2)_{-1/2}
+```
+
+```@example prod
+decompose(Irrep(SU(5), [0, 1, 0, 0]), eY)      # 10 = (3,2)_{1/6} ⊕ (3̄,1)_{-2/3} ⊕ (1,1)_1
+```
+
+The tables of special maximal subalgebras of the exceptional algebras come from
+Slansky, Yamatsu (arXiv:1511.08771) and Kim et al., as compiled in LieART.  LieART
+uses the same Dynkin conventions as Kiwi:
+
+```@example prod
+special_subalgebras(E_series(6))
+```
+
+```@example prod
+decompose(Irrep(E_series(7), [0, 0, 0, 0, 0, 1, 0]), special_embedding(E_series(7), F_series(4) × SU(2)))
+```
+
+For the classical algebras, `embedding_from_rep(R)` builds the subalgebra of
+`su(N)`, `so(N)` or `sp(N)` defined by an `N`-dimensional representation `R`.
+Examples are `g₂ ⊂ so(7)` and `su(2) × su(3) ⊂ su(6)`.  `principal_embedding(g)`
+gives the principal su(2).  Embeddings can mix factors, for example
+`diagonal_embedding`.  They can also be composed (`e2 ∘ e1`) and combined block by
+block (`product_embedding`).
+
+```@example prod
+decompose((SU(2) × SU(2))([1], [1]), diagonal_embedding(SU(2) × SU(2)))
+```
+
+Projections are exact.  Rows for simple factors are evaluated with checked integer
+arithmetic.  Rows for u(1) factors are evaluated in `Rational{Int}`, and fall back
+to `Rational{BigInt}` on overflow.  If a projected charge does not fit the charge
+type of the target u(1), you get an error that suggests a wider type.

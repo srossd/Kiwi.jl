@@ -94,6 +94,25 @@ takes 284 s in LieART and 0.018 s in Kiwi (≈16000×), and the E₆ tensor prod
 [1,1,0,0,0,1] ⊗ [0,1,0,0,1,1] takes 46.6 s in LieART and 0.0039 s in Kiwi (≈12000×)
 (timings from two different machines, so the ratios are indicative).
 
+## Products, u(1) factors and branching rules
+
+`U1` factors (with exact, possibly symbolic charges and a stored normalization) and
+`ProductAlgebra`s are supported.  On products, tensor products, characters and
+plethysms work factor by factor; the plethysms use Kronecker and
+Littlewood–Richardson coefficients.  `decompose(R, embedding)` computes branching
+rules through projection matrices.  The embeddings can be regular (from the extended
+Dynkin diagram), special maximal ones from published tables, defined by a
+representation, diagonal, or composites of these.
+
+```julia
+e  = levi_embedding(SU(5), [3])                                   # su(3) × su(2) × u(1)
+eY = change_u1_basis(e, fill(-1//6, 1, 1); names = [:Y])          # hypercharge, κ = 3/5
+decompose(Irrep(SU(5), [0, 0, 0, 1]), eY)   # ([0,0], [1], -1/2) ⊕ ([0,1], [0], 1/3)
+decompose(Irrep(E_series(6), [1,0,0,0,0,0]), special_embedding(E_series(6), F_series(4)))  # 26 ⊕ 1
+G = SU(3) × SU(2) × U1(:Y)
+plethysm(G([1, 0], [1], 1//6), SymmetricIrrep([2, 1]))
+```
+
 ## Spinor-type products over weights
 
 `cosh_product(r)` decomposes `χ = 2^{m₀} ∏_{w ∈ Φ⁺(r)} (e^{w/2} + e^{-w/2})` for a

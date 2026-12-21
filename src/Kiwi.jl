@@ -1,6 +1,7 @@
 module Kiwi
 
 using LinearAlgebra
+import LinearAlgebra: cross, ×
 using SparseArrays
 using Serialization: serialize, deserialize
 using SHA: sha1
@@ -32,6 +33,17 @@ export longest_weyl_word
 export irreps, irreps_up_to_dim, clear_irreps_cache!
 export ⊕, ⊗
 
+# Abstract types, u(1) factors, products and branching
+export AbstractLieAlgebra, AbstractIrrep
+export U1, U1Irrep, AffineCharge, charge, normalization
+export ProductAlgebra, ProductIrrep, ProductRep, ProductCharacter, factors, ×, ⊠
+export flat_highest_weight, flat_character, decompose_character
+export kronecker_coefficient, littlewood_richardson_coefficient, anomaly_coefficient
+export Embedding, decompose, project, projection_matrix, compose
+export identity_embedding, product_embedding, diagonal_embedding, change_u1_basis
+export regular_embedding, levi_embedding, principal_embedding, embedding_from_rep
+export special_embedding, special_subalgebras
+
 # Explicit modules and recoupling coefficients
 export irrep_module, generators, basis_weights, gt_patterns, clear_recoupling_cache!
 export intertwiner, fusion_tensor
@@ -52,6 +64,11 @@ include("reducible.jl")
 include("symmetric.jl")
 include("plethysms.jl")
 include("cosh_product.jl")
+include("u1.jl")
+include("products.jl")
+include("flat_weights.jl")
+include("product_plethysms.jl")
+include("branching.jl")
 include("recoupling/linalg.jl")
 include("recoupling/modules.jl")
 include("recoupling/gelfand_tsetlin.jl")
