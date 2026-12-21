@@ -431,13 +431,20 @@ end
     anomaly_coefficient(R, legs...; normalized = false)
 
 Anomaly coefficients of a (possibly reducible) representation `R` of a
-[`ProductAlgebra`](@ref) (a [`ProductIrrep`](@ref) or [`ProductRep`](@ref)).  The
-`legs` are factor indices:
+[`ProductAlgebra`](@ref) (a [`ProductIrrep`](@ref) or [`ProductRep`](@ref)), for
+Weyl fermions in `R`.  The `legs` are factor indices, in any order:
 
-* `(a, b, c)` with u(1) factors: `Σ q_a q_b q_c` over all states;
-* `(a, s, s)` with `a` a u(1) and `s` a simple factor (in any order):
+* `(a, b, c)`, three u(1) legs: `Σ q_a q_b q_c` over all states;
+* `(a, s, s)`, a u(1) and twice the simple factor `s`:
   `Σ q_a · index(R_s) · ∏_{t ≠ s} dim R_t`, i.e. `tr(Q_a T_s T_s)`;
+* `(s, s, s)`, three times the simple factor `s`: the non-abelian anomaly
+  `Σ A(R_s) · ∏_{t ≠ s} dim R_t`, with `A` the cubic anomaly coefficient
+  ([`anomaly_coefficient(::Irrep)`](@ref), `A(□) = 1` for su(N));
 * `(a,)`, a single u(1): the mixed gravitational anomaly `Σ q_a`.
+
+Any other combination in which a simple factor appears exactly once (such as
+`(s, s, t)`, `(a, b, s)` or `(s,)`) vanishes, since the generators of a simple
+algebra are traceless.
 
 Charges are used as stored.  With `normalized = true` each u(1) leg is
 multiplied by `√κ` (see [`U1`](@ref)); the result is exact when the product of
@@ -447,16 +454,19 @@ function anomaly_coefficient(X::ProductRep, legs::Integer...; normalized::Bool =
     G = X.algebra
     n = length(G.factors)
     all(l -> 1 <= l <= n, legs) || error("Factor indices must lie in 1:$n")
+    length(legs) in (1, 3) ||
+        error("Unsupported anomaly $(legs): give three legs (a triangle) or one leg (mixed gravitational)")
     us = [l for l in legs if G.factors[l] isa U1]
     ss = [l for l in legs if G.factors[l] isa LieAlgebra]
-    kind = if length(legs) == 1 && length(us) == 1
+    any(s -> count(==(s), ss) == 1, ss) && return zero(Rational{BigInt})   # tr T_s = 0
+    kind = if length(legs) == 1
         :grav
-    elseif length(legs) == 3 && length(us) == 3
+    elseif length(us) == 3
         :u1cubed
-    elseif length(legs) == 3 && length(us) == 1 && length(ss) == 2 && ss[1] == ss[2]
+    elseif length(us) == 1
         :mixed
     else
-        error("Unsupported anomaly $(legs): use three u(1) legs, one u(1) and two equal simple legs, or one u(1) leg")
+        :cubic
     end
     total = zero(Rational{BigInt})
     for (R, m) in X.components
@@ -467,13 +477,16 @@ function anomaly_coefficient(X::ProductRep, legs::Integer...; normalized::Bool =
             q(us[1]) * D
         elseif kind === :u1cubed
             q(us[1]) * q(us[2]) * q(us[3]) * D
-        else
+        elseif kind === :mixed
             s = ss[1]
             q(us[1]) * dynkin_index(R.factors[s]) * div(D, dims[s])
+        else
+            s = ss[1]
+            anomaly_coefficient(R.factors[s]) * div(D, dims[s])
         end
         total += m * v
     end
-    normalized || return total
+    (normalized && !isempty(us)) || return total
     κ = prod(G.factors[a].normalization for a in us)
     rn, rd = isqrt(numerator(κ)), isqrt(denominator(κ))
     if rn^2 == numerator(κ) && rd^2 == denominator(κ)

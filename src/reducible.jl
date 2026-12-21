@@ -230,3 +230,7 @@ end
 # Unicode aliases (defined after tensor_product)
 const ⊕ = +
 const ⊗ = tensor_product
+
+# Cubic anomaly of a direct sum (see `anomaly_coefficient(::Irrep)`)
+anomaly_coefficient(rep::Rep) =
+    _narrow(sum((big(m) * anomaly_coefficient(r) for (r, m) in rep.components); init = big(0)))

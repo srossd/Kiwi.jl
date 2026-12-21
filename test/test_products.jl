@@ -252,7 +252,61 @@ end
     Gn = SU(3) × SU(2) × U1(:Y; normalization = 9//4)
     @test anomaly_coefficient(Gn([0, 0], [0], 1), 3) == 1
     @test anomaly_coefficient(Gn([0, 0], [0], 1), 3; normalized = true) == 3//2
-    @test_throws ErrorException anomaly_coefficient(gen, 1, 1, 1)
+    # non-abelian SU(3)³ anomaly: Q contributes 2, ū and d̄ contribute -1 each
+    @test anomaly_coefficient(gen, 1, 1, 1) == 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 1, 1, 1) == 2
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 1, 1, 1; normalized = true) == 2
+    # a simple factor appearing once gives tr T = 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 1, 1, 2) == 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 1, 2, 3) == 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 3, 3, 1) == 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 1) == 0
+    @test anomaly_coefficient(G([1, 0], [1], 1//6), 2, 2, 2) == 0     # su(2) has no d-symbol
+    @test_throws ErrorException anomaly_coefficient(gen, 1, 1)
+    @test_throws ErrorException anomaly_coefficient(gen, 1, 1, 4)
+    # SU(5) GUT: 5̄ ⊕ 10 is anomaly free, and so is its branching to the SM
+    @test anomaly_coefficient(Rep(Irrep(SU(5), [0, 0, 0, 1])) + Rep(Irrep(SU(5), [0, 1, 0, 0]))) == 0
+    @test anomaly_coefficient(ProductRep((SU(5) × SU(3))([0, 1, 0, 0], [1, 0])), 1, 1, 1) == 3
+end
+
+@testset "Cubic anomaly coefficients of simple irreps" begin
+    for N in 3:7
+        g = SU(N)
+        e(i) = (v = zeros(Int, N - 1); v[i] = 1; v)
+        @test anomaly_coefficient(Irrep(g, e(1))) == 1
+        @test anomaly_coefficient(Irrep(g, e(N - 1))) == -1
+        @test anomaly_coefficient(Irrep(g, 2 .* e(1))) == N + 4             # Sym²
+        @test anomaly_coefficient(Irrep(g, e(2))) == N - 4                  # Λ²
+        @test anomaly_coefficient(adjoint_irrep(g)) == 0
+    end
+    # Λ³ of su(N): (N-3)(N-6)/2;  Sym³: (N+3)(N+6)/2
+    @test anomaly_coefficient(Irrep(SU(8), [0, 0, 1, 0, 0, 0, 0])) == 5
+    @test anomaly_coefficient(Irrep(SU(4), [3, 0, 0])) == 35
+    # brute force: A(R) Σ_□ f(μ)³ = Σ_R m_μ f(μ)³ for a linear functional f
+    cubic(r, c) = (ws = Kiwi._full_character(r.algebra, r.dynkin_labels);
+                   sum(big(m) * big(sum(c .* w))^3 for (w, m) in zip(ws...)))
+    for (g, c) in ((SU(3), [1, 3]), (SU(4), [1, 3, 7]), (SU(5), [1, 2, 5, 11]))
+        fund = Irrep(g, [1; zeros(Int, g.rank - 1)])
+        for a in Iterators.product(fill(0:2, g.rank)...)
+            r = Irrep(g, collect(a))
+            dimension(r) <= 2000 || continue
+            @test anomaly_coefficient(r) * cubic(fund, c) == cubic(r, c)
+        end
+    end
+    for r in [Irrep(SU(3), [2, 1]), Irrep(SU(4), [1, 1, 0])]
+        @test anomaly_coefficient(conjugate(r)) == -anomaly_coefficient(r)
+    end
+    # so(6) ≅ su(4): D₃ nodes (1, 2, 3) ↔ A₃ nodes (2, 1, 3)
+    D3 = SO(6)
+    @test anomaly_coefficient(Irrep(D3, [0, 1, 0])) == 1
+    @test anomaly_coefficient(Irrep(D3, [0, 0, 1])) == -1
+    @test anomaly_coefficient(Irrep(D3, [1, 0, 0])) == 0
+    @test anomaly_coefficient(Irrep(D3, [0, 2, 0])) == 8
+    # no cubic invariant
+    @test anomaly_coefficient(Irrep(SU(2), [3])) == 0
+    @test anomaly_coefficient(Irrep(SO(10), [0, 0, 0, 0, 1])) == 0
+    @test anomaly_coefficient(Irrep(E_series(6), [1, 0, 0, 0, 0, 0])) == 0
+    @test anomaly_coefficient(Irrep(Sp(6), [1, 0, 0])) == 0
 end
 
 @testset "Branching: su(5) → su(3) × su(2) × u(1)_Y" begin

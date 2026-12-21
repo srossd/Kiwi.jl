@@ -51,12 +51,25 @@ quadratic_casimir(Q), dynkin_index(Q)
 Q ⊗ conjugate(Q)
 ```
 
-The full Standard Model generation is anomaly free:
+`anomaly_coefficient(R, legs...)` gives the triangle anomalies of a product
+representation.  The legs are factor indices: u(1)³, u(1)·s², the purely
+non-abelian s³, and the mixed gravitational anomaly of a single u(1).  Every other
+combination vanishes because simple generators are traceless.  The full Standard
+Model generation is anomaly free:
 
 ```@example prod
 gen = G([1, 0], [1], 1//6) + G([0, 1], [0], -2//3) + G([0, 1], [0], 1//3) +
       G([0, 0], [1], -1//2) + G([0, 0], [0], 1)
-anomaly_coefficient(gen, 3, 3, 3), anomaly_coefficient(gen, 3, 2, 2), anomaly_coefficient(gen, 3)
+anomaly_coefficient(gen, 3, 3, 3), anomaly_coefficient(gen, 3, 2, 2),
+anomaly_coefficient(gen, 3, 1, 1), anomaly_coefficient(gen, 1, 1, 1), anomaly_coefficient(gen, 3)
+```
+
+For a simple irrep, `anomaly_coefficient(R)` is the cubic anomaly `A(R)`, normalized
+to `A(□) = 1`.  It is non-zero only for su(N) with N ≥ 3, and for so(6) ≅ su(4):
+
+```@example prod
+anomaly_coefficient(Irrep(SU(5), [0, 1, 0, 0])), anomaly_coefficient(Irrep(SU(5), [0, 0, 0, 1])),
+anomaly_coefficient(Irrep(SU(5), [2, 0, 0, 0])), anomaly_coefficient(Irrep(SO(10), [0, 0, 0, 0, 1]))
 ```
 
 ## Flattened weights

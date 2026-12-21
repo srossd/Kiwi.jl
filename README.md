@@ -64,8 +64,10 @@ antisymmetric_power(2, Q)                       # ([2,0], [0], 1/3) ⊕ ([0,1], 
 ```
 
 A u(1) stores its normalization, which fixes its Dynkin indices and anomaly
-coefficients (`anomaly_coefficient`).  The charge type is a parameter, so a charge
-can also be a symbolic dilatation such as `Δ₀ + 1/2` (`AffineCharge`).
+coefficients.  `anomaly_coefficient` covers the u(1)³, u(1)·g², g³ and gravitational
+triangles (e.g. `anomaly_coefficient(Q, 1, 1, 1) == 2`, the su(3)³ anomaly of `Q`).
+The charge type is a parameter, so a charge can also be a symbolic dilatation such as
+`Δ₀ + 1/2` (`AffineCharge`).
 
 ### Branching rules
 
