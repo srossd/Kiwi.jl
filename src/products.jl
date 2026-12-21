@@ -74,6 +74,10 @@ function weyl_group_order(G::ProductAlgebra)
     return o <= typemax(Int) ? Int(o) : o
 end
 
+_trivial_factor(f::LieAlgebra) = Irrep(f, zeros(Int, lie_rank(f)))
+_trivial_factor(f::U1) = U1Irrep(f, 0)
+_trivial_irrep(G::ProductAlgebra) = ProductIrrep(G, map(_trivial_factor, G.factors))
+
 _as_product(G::ProductAlgebra) = G
 _as_product(g::Union{LieAlgebra, U1}) = ProductAlgebra(g)
 

@@ -6,7 +6,10 @@
 
 [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://srossd.github.io/Kiwi.jl/)
 
-A Julia package for computations with irreducible representations of Lie algebras.
+A Julia package for the representation theory of Lie algebras.  Kiwi covers
+irreps, characters, tensor products, plethysms and Weyl groups for every simple Lie
+algebra.  It also handles products with u(1) factors, branching rules, and explicit
+representation matrices with recoupling coefficients.  All computations are exact.
 
 ## Installation
 
@@ -15,52 +18,105 @@ using Pkg
 Pkg.add(url="https://github.com/srossd/Kiwi.jl")
 ```
 
-Or in development mode:
+## Features at a glance
 
-```julia
-using Pkg
-Pkg.develop(path="/path/to/Kiwi.jl")
-```
-
-## Quick Start
+### Representations
 
 ```julia
 using Kiwi
 
-su3 = SU(3)
-
-# Create irreducible representations by their Dynkin labels
-trivial = Irrep(su3, [0, 0])
-fundamental = Irrep(su3, [1, 0])
-anti_fundamental = Irrep(su3, [0, 1])
-adjoint = Irrep(su3, [1, 1])
-
-# Compute representation properties
-dimension(fundamental)        # 3
-dimension(adjoint)            # 8
-quadratic_casimir(adjoint)    # 3
-dynkin_index(adjoint)         # 3
-
-# Check conjugation
-conjugate(fundamental) == anti_fundamental  # true
-is_self_conjugate(adjoint)                   # true
-
-# Tensor product decomposition
-product = fundamental ⊗ anti_fundamental
-# or equivalently:
-product = tensor_product(fundamental, anti_fundamental)
-
-# Compute characters (weight decomposition)
-char = character(adjoint)
-dimension(char)              # 8 (total dimension)
-length(char)                 # 7 (number of distinct weights)
-
-# For large representations, use lazy characters
-e6 = E_series(6)
-large_rep = Irrep(e6, [2, 1, 0, 0, 0, 1])
-lazy = character(large_rep; lazy=true)
-lazy[highest_weight(large_rep)]  # Query specific weight multiplicities
+a = Irrep(SU(3), [1, 1])                        # also SO(n), Sp(n), A_series(n), …, E_series(8)
+dimension(a), quadratic_casimir(a), dynkin_index(a)   # (8, 3, 3)
+dimension_label(Irrep(SU(3), [0, 2]))           # "6"
+is_real(Irrep(SO(7), [0, 0, 1]))                # true: the spinor of so(7) is real
+frobenius_schur_indicator(Irrep(SU(2), [1]))    # -1: pseudo-real
 ```
+
+### Tensor products and plethysms
+
+```julia
+fund = Irrep(SU(3), [1, 0])
+fund ⊗ conjugate(fund)                          # [0,0] ⊕ [1,1]
+a ⊗ a                                           # [0,0] ⊕ [0,3] ⊕ 2 × [1,1] ⊕ [2,2] ⊕ [3,0]
+symmetric_power(2, a)                           # [0,0] ⊕ [1,1] ⊕ [2,2]
+plethysm(Irrep(E_series(6), [1, 0, 0, 0, 0, 0]), SymmetricIrrep([2, 1]))
+# [0,0,0,0,0,1] ⊕ [1,0,0,0,1,0] ⊕ [1,1,0,0,0,0]
+```
+
+### Characters
+
+```julia
+χ = character(a)                                # all weights with multiplicities
+dimension(χ), length(χ)                         # (8, 7)
+big = Irrep(E_series(8), [1, 0, 0, 0, 0, 0, 1, 0])        # dimension 779247
+character(big; lazy = true)[Weight(E_series(8), zeros(Int, 8))]   # 1407, computed on demand
+```
+
+### Products and u(1) factors
+
+```julia
+G = SU(3) × SU(2) × U1(:Y)                      # charges are exact rationals
+Q = G([1, 0], [1], 1//6)
+dimension(Q), dimension_label(Q)                # (6, "(3, 2)_1/6")
+dynkin_index(Q)                                 # (1, 3/2, 1/6): one value per factor
+Q ⊗ conjugate(Q)                                # ([0,0], [0], 0) ⊕ ([0,0], [2], 0) ⊕ ([1,1], [0], 0) ⊕ ([1,1], [2], 0)
+antisymmetric_power(2, Q)                       # ([2,0], [0], 1/3) ⊕ ([0,1], [2], 1/3)
+```
+
+A u(1) stores its normalization, which fixes its Dynkin indices and anomaly
+coefficients (`anomaly_coefficient`).  The charge type is a parameter, so a charge
+can also be a symbolic dilatation such as `Δ₀ + 1/2` (`AffineCharge`).
+
+### Branching rules
+
+```julia
+e  = levi_embedding(SU(5), [3])                           # su(5) ⊃ su(3) × su(2) × u(1)
+eY = change_u1_basis(e, fill(-1//6, 1, 1); names = [:Y])  # hypercharge; κ = 3/5 follows
+decompose(Irrep(SU(5), [0, 0, 0, 1]), eY)       # 5̄  = ([0,1], [0], 1/3) ⊕ ([0,0], [1], -1/2)
+decompose(Irrep(SU(5), [0, 1, 0, 0]), eY)       # 10 = ([1,0], [1], 1/6) ⊕ ([0,1], [0], -2/3) ⊕ ([0,0], [0], 1)
+
+decompose(Irrep(E_series(6), [1, 0, 0, 0, 0, 0]),
+          special_embedding(E_series(6), F_series(4)))   # 27 = 1 ⊕ 26
+decompose(Irrep(SO(7), [0, 0, 1]),
+          embedding_from_rep(Irrep(G_series(2), [1, 0])))  # g₂ ⊂ so(7): 8 = 1 ⊕ 7
+```
+
+Embeddings come from several sources:
+- regular subalgebras, read off the extended Dynkin diagram (`regular_embedding`, `levi_embedding`);
+- special maximal subalgebras of the exceptional algebras, from published tables (`special_embedding`);
+- the subalgebra defined by a representation (`embedding_from_rep`) and the principal su(2) (`principal_embedding`);
+- diagonal embeddings, block-diagonal products and compositions (`e2 ∘ e1`).
+
+### Recoupling coefficients
+
+You can get explicit representation matrices, Clebsch–Gordan coefficients and
+recoupling symbols for every compact simple Lie algebra, including outer
+multiplicities.  The layouts follow
+[TensorKitSectors.jl](https://github.com/QuantumKitHub/TensorKitSectors.jl).
+
+```julia
+E, F, H = generators(a)                         # Chevalley generators (sparse, orthonormal basis)
+C = fusion_tensor(a, a, a)                      # ⟨8 i; 8 j | 8 k; μ⟩, size (8, 8, 8, 2)
+fsymbol(a, a, a, a, a, a)                       # F^{888}_8[8, 8], a 2×2×2×2 array
+j(x) = Irrep(SU(2), x)                          # spin x/2
+fsymbol(j(1), j(1), j(2), j(2), j(0), j(1); T = Rational{BigInt})   # exactly -√(1/3)
+```
+
+Symbols are also available in a rational gauge (`normalized = false`), over
+`Rational{BigInt}` or a prime field.  With TensorKitSectors loaded,
+`tensorkit_sector(g)` turns the irreps of `g` into a TensorKit sector.  F- and
+R-symbols can be cached on disk across sessions (`enable_disk_cache!()`).
+
+### Spinor-type products over weights
+
+```julia
+cosh_product(adjoint_irrep(F_series(4)))        # 16 × [1,1,1,1]  (Kostant: 2^rank · V_ρ)
+```
+
+`cosh_product(r)` decomposes `∏ (e^{w/2} + e^{-w/2})` over the ± pairs of weights of
+a self-conjugate `r`.  For a real `r`, this is the so(dim r) spinor branched through
+`embedding_from_rep(r)`, up to a power of 2.  Its dedicated algorithm is
+exponentially faster than going through the spinor's weights.
 
 ## Performance
 
@@ -76,6 +132,9 @@ matrix, scaled metric, positive roots, coroots) computed once and cached:
   `n·s_λ[V] = Σ_k ψᵏ(V) ⊗ Σ_{λ/μ k-border strip} (-1)^{ht} s_μ[V]`, which only ever
   multiplies genuine representations by Adams operations (no sums over conjugacy
   classes); any (reducible) `Rep` can be plethysm'd.
+* **Branching** projects every weight of the representation, then repeatedly removes
+  the highest dominant weight together with the dominant character of its irrep.
+  A 147,250-dimensional E₈ irrep branches to e₇ × su(2) in under 0.1 s.
 
 Compared with the previous rational-arithmetic implementation, characters are 10²–10³× faster, tensor
 products 10²–10⁵× and plethysms 10³–10⁶× (e.g. the E₇ character of dimension 10⁸
@@ -94,83 +153,5 @@ takes 284 s in LieART and 0.018 s in Kiwi (≈16000×), and the E₆ tensor prod
 [1,1,0,0,0,1] ⊗ [0,1,0,0,1,1] takes 46.6 s in LieART and 0.0039 s in Kiwi (≈12000×)
 (timings from two different machines, so the ratios are indicative).
 
-## Products, u(1) factors and branching rules
-
-`U1` factors (with exact, possibly symbolic charges and a stored normalization) and
-`ProductAlgebra`s are supported.  On products, tensor products, characters and
-plethysms work factor by factor; the plethysms use Kronecker and
-Littlewood–Richardson coefficients.  `decompose(R, embedding)` computes branching
-rules through projection matrices.  The embeddings can be regular (from the extended
-Dynkin diagram), special maximal ones from published tables, defined by a
-representation, diagonal, or composites of these.
-
-```julia
-e  = levi_embedding(SU(5), [3])                                   # su(3) × su(2) × u(1)
-eY = change_u1_basis(e, fill(-1//6, 1, 1); names = [:Y])          # hypercharge, κ = 3/5
-decompose(Irrep(SU(5), [0, 0, 0, 1]), eY)   # ([0,0], [1], -1/2) ⊕ ([0,1], [0], 1/3)
-decompose(Irrep(E_series(6), [1,0,0,0,0,0]), special_embedding(E_series(6), F_series(4)))  # 26 ⊕ 1
-G = SU(3) × SU(2) × U1(:Y)
-plethysm(G([1, 0], [1], 1//6), SymmetricIrrep([2, 1]))
-```
-
-## Spinor-type products over weights
-
-`cosh_product(r)` decomposes `χ = 2^{m₀} ∏_{w ∈ Φ⁺(r)} (e^{w/2} + e^{-w/2})` for a
-self-conjugate representation `r` (one weight from each `±w` pair; `m₀` = number of
-zero weights).  For real `r` this is the spinor module of `so(dim r)` restricted to
-the algebra; for the adjoint it is `2^rank` copies of `[1,1,…,1]`.
-
-```julia
-cosh_product(adjoint_irrep(F_series(4)))      # 16 × [1,1,1,1]
-cosh_product(Irrep(SO(16), [0,0,0,0,0,0,0,1]))  # 135 irreps (E8/Spin(16))
-frobenius_schur_indicator(Irrep(SO(7), [0,0,1]))  # 1 (real)
-```
-
-
-## Recoupling coefficients
-
-Explicit representation matrices, Clebsch–Gordan coefficients and recoupling
-symbols for every compact simple Lie algebra, including outer multiplicities.
-The conventions are stated in full in the documentation (*Recoupling Coefficients*);
-layouts follow [TensorKitSectors.jl](https://github.com/QuantumKitHub/TensorKitSectors.jl).
-
-```julia
-a = Irrep(SU(3), 1, 1)
-E, F, H = generators(a)              # Chevalley generators (sparse, orthonormal basis)
-C = fusion_tensor(a, a, a)           # ⟨8 i; 8 j | 8 k; μ⟩, μ = 1, 2
-F = fsymbol(a, a, a, a, a, a)        # F^{888}_8[8, 8], a 2×2×2×2 array
-R = rsymbol(a, a, a)                 # R^{88}_8
-twoj(a), onej(a), threej(a, a, a)    # 2j, 1j (Frobenius–Schur) and 3j symbols
-j(x) = Irrep(SU(2), x)               # spin x/2
-fsymbol(j(1), j(1), j(2), j(2), j(0), j(1); T = Rational{BigInt})   # exact: -√(1/3)
-```
-
-Every symbol also has a raw form (`normalized = false`) in a rational gauge (unnormalised
-vertices with their squared norms returned separately, no square roots), which runs
-unchanged over `Rational{BigInt}` or a prime field `Kiwi.Fp{P}`:
-
-```julia
-fsymbol(a, a, a, a, a, a; T = Rational{BigInt}, normalized = false)   # (F, norms)
-fsymbol(a, a, a, a, a, a; T = Kiwi.Fp{2^61 - 1}, normalized = false)  # residues mod p
-```
-
-Clebsch–Gordan coefficients are built from highest-weight vectors (via the
-Parthasarathy–Ranga Rao–Varadarajan description of the multiplicity space) and
-lowered on demand; F- and R-symbols are evaluated on highest-weight vectors
-without forming full Clebsch–Gordan tensors.  For su(N) a Gelfand–Tsetlin basis is
-available as well (`basis = :gelfand_tsetlin`).  With TensorKitSectors loaded,
-`tensorkit_sector(g)` makes the irreps of `g` a TensorKit sector; they pass
-TensorKitSectors' sector test suite.
-
-Modules are built lazily, one depth layer at a time: a symbol only builds the weight
-spaces it touches, so an F-symbol such as F^{a, ad, ad}_d with large `a`, `d` costs a
-small fraction of the full modules.  The floating-point construction is numerically
-stable at large depth (it agrees with 256-bit references to ~1e-10 for the deepest
-weight spaces tested).  F- and R-symbols can be kept across sessions with an on-disk
-cache:
-
-```julia
-enable_disk_cache!()                 # default: a scratch space in the Julia depot, or $KIWI_CACHE_DIR
-fsymbol(a, a, a, a, a, a)            # computed once, then read from disk in later sessions
-disk_cache_info()                    # (; enabled, dir, files, bytes)
-```
+See the [documentation](https://srossd.github.io/Kiwi.jl/) for the full guide and API
+reference, including the conventions used for recoupling coefficients.

@@ -402,6 +402,21 @@ end
     @test_throws OverflowError project(e3, [2, 0])
 end
 
+@testset "cosh_product agrees with branching the so(N) spinor" begin
+    # For a real r of dimension N, cosh_product(r) = 2^⌈m₀/2⌉ · (Dirac spinor of so(N))|_g
+    for r in (Irrep(G_series(2), [1, 0]), Irrep(SU(3), [1, 1]), Irrep(G_series(2), [0, 1]),
+              Irrep(SO(9), [1, 0, 0, 0]), Irrep(SU(2), [6]), Irrep(F_series(4), [0, 0, 0, 1]))
+        e = embedding_from_rep(r; kind = :SO)
+        G = e.source
+        n = lie_rank(G)
+        spinor = G.series == :B ? Rep(Irrep(G, [zeros(Int, n - 1); 1])) :
+                 Rep(Irrep(G, [zeros(Int, n - 1); 1])) + Rep(Irrep(G, [zeros(Int, n - 2); 1; 0]))
+        W, M = flat_character(r)
+        m0 = sum((m for (w, m) in zip(W, M) if all(iszero, w)); init = 0)
+        @test cosh_product(r) == 2^cld(m0, 2) * decompose(spinor, e)
+    end
+end
+
 @testset "Branching with symbolic charges" begin
     Δ₀ = AffineCharge(:Δ₀)
     D = U1(:D; charge_type = AffineCharge)

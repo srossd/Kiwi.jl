@@ -165,7 +165,7 @@ function cosh_product(r::Rep; half::Bool = true, verbose::Bool = false, levi = :
 end
 
 # One representative of each ±pair: first non-zero coordinate positive
-function _lex_positive(w::Vector{Int})
+function _lex_positive(w::AbstractVector)
     for x in w
         x != 0 && return x > 0
     end

@@ -210,7 +210,7 @@ end
 function _adjoint_pieces(G::AbstractLieAlgebra)
     P = _as_product(G)
     out = ProductIrrep[]
-    triv = [f isa U1 ? U1Irrep(f, 0) : Irrep(f, zeros(Int, lie_rank(f))) for f in P.factors]
+    triv = Any[_trivial_factor(f) for f in P.factors]
     for (i, f) in enumerate(P.factors)
         fs = copy(triv)
         fs[i] = f isa U1 ? U1Irrep(f, 0) : adjoint_irrep(f)
@@ -231,7 +231,7 @@ function _validate(e::Embedding)
         is_trivial(A) && continue
         total[A] >= 1 || error("The adjoint of $G does not contain the adjoint $A of $H: not a valid embedding")
     end
-    triv = ProductIrrep(H, map(f -> f isa U1 ? U1Irrep(f, 0) : Irrep(f, zeros(Int, lie_rank(f))), H.factors))
+    triv = _trivial_irrep(H)
     nu1 = count(f -> f isa U1, H.factors)
     total[triv] >= nu1 || error("The adjoint of $G has fewer than $nu1 singlets of $H: not a valid embedding")
     return nothing
@@ -650,8 +650,7 @@ function embedding_from_rep(R; kind::Symbol = :auto)
             if all(iszero, w)
                 zeros_ += 1
             else
-                k = findfirst(!iszero, w)
-                w[k] > 0 ? push!(pos, w) : (neg[w] = get(neg, w, 0) + 1)
+                _lex_positive(w) ? push!(pos, w) : (neg[w] = get(neg, w, 0) + 1)
             end
         end
         for w in pos

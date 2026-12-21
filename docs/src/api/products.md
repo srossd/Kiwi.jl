@@ -25,7 +25,7 @@ Order = [:function]
 
 ```@autodocs
 Modules = [Kiwi]
-Pages = ["product_plethysms.jl"]
+Pages = ["product_schur.jl"]
 Order = [:function]
 ```
 

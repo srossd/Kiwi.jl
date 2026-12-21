@@ -13,20 +13,6 @@ Both kinds of coefficients are computed from the symmetric-group characters
 [`decompose_character`](@ref).
 """
 
-# |C_ρ| in S_n as a BigInt
-function _class_size(parts::Vector{Int})
-    n = sum(parts; init = 0)
-    counts = Dict{Int, Int}()
-    for p in parts
-        counts[p] = get(counts, p, 0) + 1
-    end
-    den = big(1)
-    for (p, m) in counts
-        den *= big(p)^m * factorial(big(m))
-    end
-    return div(factorial(big(n)), den)
-end
-
 _parts(λ::SymmetricIrrep) = λ.partition.parts
 _parts(λ::Partition) = λ.parts
 _parts(λ::AbstractVector{<:Integer}) = Partition(collect(Int, λ)).parts
@@ -113,7 +99,7 @@ function _pleth_outer(rs::Vector{Irrep}, λ::Vector{Int},
     out = Dict{Vector{Irrep}, BigInt}()
     V = rs[start]
     if n == 0
-        out[[Irrep(r.algebra, zeros(Int, lie_rank(r.algebra))) for r in rs[start:end]]] = 1
+        out[Irrep[_trivial_factor(r.algebra) for r in rs[start:end]]] = 1
     elseif start == length(rs)
         for (r, m) in plethysm(V, SymmetricIrrep(λ)).components
             out[[r]] = m
@@ -190,7 +176,7 @@ function plethysm(X::ProductRep, ρ::SymmetricIrrep; method::Symbol = :kronecker
     method === :kronecker || error("Unknown method $method (use :kronecker or :character)")
     G = X.algebra
     λ = _parts(ρ)
-    trivial = ProductIrrep(G, map(f -> f isa U1 ? U1Irrep(f, 0) : Irrep(f, zeros(Int, lie_rank(f))), G.factors))
+    trivial = _trivial_irrep(G)
     summands = ProductIrrep[]
     for (R, m) in X.components
         m < 0 && error("plethysm needs a genuine (non-virtual) representation")

@@ -122,25 +122,25 @@ the size is:
 
     |C_λ| = n! / (∏ᵢ λᵢ^mᵢ · mᵢ!)
 
-where n = Σᵢ mᵢ · λᵢ.
+where n = Σᵢ mᵢ · λᵢ.  The result is an `Int` when it fits and a `BigInt` otherwise.
 """
 function conjugacy_class_size(cc::ConjugacyClass)
-    λ = cc.partition.parts
-    n = sum(λ)
-    
-    # Count multiplicities: how many times each part appears
-    multiplicities = Dict{Int, Int}()
-    for part in λ
-        multiplicities[part] = get(multiplicities, part, 0) + 1
+    s = _class_size(cc.partition.parts)
+    return s <= typemax(Int) ? Int(s) : s
+end
+
+# |C_λ| = n! / ∏ᵢ (λᵢ^mᵢ mᵢ!) in exact BigInt arithmetic
+function _class_size(parts::Vector{Int})
+    n = sum(parts; init = 0)
+    counts = Dict{Int, Int}()
+    for p in parts
+        counts[p] = get(counts, p, 0) + 1
     end
-    
-    # Compute denominator: ∏ᵢ λᵢ^mᵢ · mᵢ!
-    denominator = 1
-    for (part, mult) in multiplicities
-        denominator *= part^mult * factorial(mult)
+    den = big(1)
+    for (p, m) in counts
+        den *= big(p)^m * factorial(big(m))
     end
-    
-    return factorial(n) ÷ denominator
+    return div(factorial(big(n)), den)
 end
 
 """

@@ -106,7 +106,9 @@ end
 flat_character(r::Irrep) = _full_character(r.algebra, r.dynkin_labels)
 flat_character(r::U1Irrep) = ([flat_highest_weight(r)], [1])
 
-function flat_character(X::Union{Rep, ProductRep})
+flat_character(X::Rep) = _rep_full_character(X)
+
+function flat_character(X::ProductRep)
     d = Dict{Vector{flat_eltype(X.algebra)}, BigInt}()
     for (R, m) in X.components
         iszero(m) && continue
