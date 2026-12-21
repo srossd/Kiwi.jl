@@ -70,7 +70,7 @@ end
     @test charge(conjugate(ψ)) == -Δ₀ - 1//2
     @test_throws ErrorException Δ₀ * Δ₀
     @test_throws ErrorException quadratic_casimir(ψ)
-    @test_throws ErrorException Δ₀ + AffineCharge(:Δ₁)
+    @test Δ₀ + AffineCharge(:Δ₁) == AffineCharge(0, :Δ₀ => 1, :Δ₁ => 1)   # several symbols combine
 end
 
 @testset "Product algebras and irreps" begin
@@ -498,4 +498,73 @@ end
     @test R ⊗ conjugate(R) == G([0], 0) + G([2], 0)
     e = product_embedding(principal_embedding(SU(2)), identity_embedding(D))
     @test decompose(R, e) == ProductRep((SU(2) × D)([1], Δ₀ + 1//2))
+end
+
+@testset "Symbolic charges in several symbols" begin
+    x, y, z = AffineCharge(:x), AffineCharge(:y), AffineCharge(:z)
+    # arithmetic, canonical form, equality and hashing
+    @test string(2x - y + 1//3) == "2x - y + 1/3"
+    @test string(y - x) == "-x + y"
+    @test string((x - 3y) // 2) == "(1/2)x - (3/2)y"
+    @test x + y == y + x && hash(x + y) == hash(y + x)
+    @test (x - y) + y == x && hash((x - y) + y) == hash(x)
+    @test (x + y + 1//2) - (y + x) == 1//2                  # symbols cancel to a constant
+    @test hash((x + y + 1//2) - (y + x)) == hash(1//2)
+    @test iszero(x - y - (x - y)) && isinteger(x + 2 - x)
+    @test 3 * (x - 2y + z) - 3x == -6y + 3z
+    @test AffineCharge(1//2, :x => 2, :y => 0, :z => -1) == 2x - z + 1//2
+    @test AffineCharge(0, :x => 1, :x => -1) == 0
+    @test Kiwi.coefficients(2x - z) == Dict(:x => 2, :z => -1)
+    @test Kiwi.symbols(2x - z + 7) == [:x, :z]
+    @test (2x) / AffineCharge(2) == x
+    @test_throws ErrorException x * y
+    @test_throws ErrorException x / y
+    @test length(Set([x - y, -(y - x), x + 0 - y])) == 1
+
+    # substitute
+    @test substitute(2x - y + 1, :x => 1//2) == 2 - y
+    @test substitute(2x - y + 1, :x => 1//2, :y => 3) == -1
+    @test substitute(2x - y + 1, :x => y + 1//2) == y + 2
+    @test substitute(x, :w => 5) == x
+    @test substitute(1//3, :x => 1) == 1//3
+
+    # mixing two symbolic u(1)s: a basis change and a projection
+    A = U1(:A; charge_type = AffineCharge)
+    B = U1(:B; charge_type = AffineCharge)
+    G = A × B
+    # [1 -1; 0 1] would make the u(1) metric non-diagonal; [1 -1; 1 1] is orthogonal
+    @test_throws ErrorException change_u1_basis(identity_embedding(G), [1 -1; 0 1])
+    e = change_u1_basis(identity_embedding(G), [1 -1; 1 1])
+    @test e.target == U1(:A; normalization = 1//2, charge_type = AffineCharge) ×
+                      U1(:B; normalization = 1//2, charge_type = AffineCharge)
+    @test decompose(G(x, y), e) == ProductRep(e.target(x - y, x + y))
+    @test change_u1_basis(G(x, y), [1 -1; 1 1]) == e.target(x - y, x + y)
+    C = U1(:C; charge_type = AffineCharge)
+    e2 = Embedding(G, C, [1 -1])
+    @test only(keys(decompose(G(x, y), e2).components)) == ProductIrrep(ProductAlgebra(C), (U1Irrep(C, x - y),))
+    @test decompose(G(x, x + 1), e2) == ProductRep(ProductIrrep(ProductAlgebra(C), (U1Irrep(C, -1),)))
+    # charges that coincide after projection are collected together
+    X = decompose(ProductRep(G(x, y)) + ProductRep(G(x + 1, y + 1)), e2)
+    @test only(values(X.components)) == 2
+
+    # evaluating a generic result agrees with computing with numbers from the start
+    Q = U1(:q; charge_type = AffineCharge)
+    Hs = SU(3) × SU(2) × Q
+    Hn = SU(3) × SU(2) × U1(:q)
+    R = Hs([1, 0], [1], x) + Hs([0, 1], [0], 2y)
+    vals = (:x => 1//6, :y => -1//3)
+    @test substitute(R, vals...; charge_type = Rational{Int}) == Hn([1, 0], [1], 1//6) + Hn([0, 1], [0], -2//3)
+    for ρ in ([2], [1, 1], [2, 1])
+        @test substitute(plethysm(R, SymmetricIrrep(ρ)), vals...; charge_type = Rational{Int}) ==
+              plethysm(Hn([1, 0], [1], 1//6) + Hn([0, 1], [0], -2//3), SymmetricIrrep(ρ))
+    end
+    @test substitute(tensor_product(R, R), vals...; charge_type = Rational{Int}) ==
+          tensor_product(Hn([1, 0], [1], 1//6) + Hn([0, 1], [0], -2//3), Hn([1, 0], [1], 1//6) + Hn([0, 1], [0], -2//3))
+    # through a branching with u(1) mixing
+    eS = product_embedding(identity_embedding(SU(3) × SU(2)), identity_embedding(Q))
+    @test substitute(decompose(R, eS), vals...; charge_type = Rational{Int}) ==
+          Hn([1, 0], [1], 1//6) + Hn([0, 1], [0], -2//3)
+    # partial substitution keeps the other symbol; symbols left over cannot become numbers
+    @test substitute(R, :x => 0) == Hs([1, 0], [1], 0) + Hs([0, 1], [0], 2y)
+    @test_throws ErrorException substitute(R, :x => 0; charge_type = Rational{Int})
 end

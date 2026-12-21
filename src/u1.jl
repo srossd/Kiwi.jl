@@ -9,70 +9,111 @@ need to know about it.  Products with simple algebras are formed with
 """
 
 # ---------------------------------------------------------------------------
-# Charges of the form a·Δ₀ + b
+# Symbolic charges: linear forms  b + Σₛ cₛ·s
 # ---------------------------------------------------------------------------
 
 """
-    AffineCharge(sym::Symbol, a, b)
-    AffineCharge(sym::Symbol)          # 1·sym + 0
-    AffineCharge(b::Real)              # a constant
+    AffineCharge(sym::Symbol)                    # 1·sym
+    AffineCharge(sym::Symbol, a, b)              # a·sym + b
+    AffineCharge(b::Real)                        # a constant
+    AffineCharge(b, :s₁ => c₁, :s₂ => c₂, …)     # b + c₁ s₁ + c₂ s₂ + …
 
-An exact charge of the form `a·sym + b` with rational `a` and `b`, where `sym` is a
-formal symbol.  It is meant for labels that are not numbers, such as a generic
-dilatation `Δ = Δ₀ + k/2` of a conformal multiplet:
+An exact charge that is a linear form `b + Σₛ cₛ·s` in formal symbols `s`, with
+rational coefficients.  It is meant for labels that are not numbers, such as a
+generic dilatation `Δ = Δ₀ + k/2` of a conformal multiplet, or charges with several
+independent parameters:
 
 ```julia
 Δ₀ = AffineCharge(:Δ₀)
 D  = U1(:D; charge_type = AffineCharge)
 ψ  = U1Irrep(D, Δ₀ + 1//2)
+x, y = AffineCharge(:x), AffineCharge(:y)
+2x - y + 1//3                                # 2x - y + 1/3
 ```
 
-Charges add under tensor products and can be scaled by rationals (as needed by
-plethysms and projection matrices); products of two non-constant charges are not
-defined.  Quantities quadratic in the charge (Casimirs, Dynkin indices) are
-only available when `a = 0`.  Two charges with `a ≠ 0` must use the same symbol.
+Charges add (symbols may differ: the coefficients are merged) and can be scaled by
+rationals, as needed by tensor products, plethysms, projection matrices and
+[`change_u1_basis`](@ref).  Products of two non-constant charges are not defined,
+so quantities quadratic in the charge (Casimirs, Dynkin indices, cubic anomalies)
+are only available for constant charges.  [`substitute`](@ref) specializes some or
+all of the symbols.
+
+The form is kept canonical (terms with a zero coefficient dropped, symbols sorted),
+so equal charges are `==` and hash alike; a constant charge equals, and hashes like,
+the rational number.  `Kiwi.coefficients(x)` returns the symbolic part as a `Dict`,
+`Kiwi.symbols(x)` the symbols, and `x.offset` the constant part.
 """
 struct AffineCharge <: Number
-    symbol::Symbol
-    coeff::Rational{BigInt}
     offset::Rational{BigInt}
-    function AffineCharge(s::Symbol, a::Real, b::Real)
-        ca = Rational{BigInt}(a)
-        cb = Rational{BigInt}(b)
-        new(iszero(ca) ? Symbol("") : s, ca, cb)
+    syms::Vector{Symbol}                 # sorted, distinct
+    coeffs::Vector{Rational{BigInt}}     # non-zero, aligned with syms
+    # inner constructor: canonicalize (merge repeated symbols, drop zeros, sort)
+    function AffineCharge(offset::Rational{BigInt}, terms::AbstractVector{<:Pair})
+        d = Dict{Symbol, Rational{BigInt}}()
+        for (s, c) in terms
+            d[s] = get(d, s, zero(Rational{BigInt})) + Rational{BigInt}(c)
+        end
+        ks = sort!([k for (k, v) in d if !iszero(v)], by = string)
+        new(offset, ks, Rational{BigInt}[d[k] for k in ks])
     end
 end
 
-AffineCharge(s::Symbol) = AffineCharge(s, 1, 0)
-AffineCharge(b::Union{Integer, Rational}) = AffineCharge(Symbol(""), 0, b)
+AffineCharge(b::Real, terms::Pair{Symbol}...) = AffineCharge(Rational{BigInt}(b), collect(Pair{Symbol}, terms))
+AffineCharge(s::Symbol, a::Real, b::Real) = AffineCharge(b, s => a)
+AffineCharge(s::Symbol) = AffineCharge(0, s => 1)
 AffineCharge(x::AffineCharge) = x
+AffineCharge(d::AbstractDict{Symbol}, b::Real = 0) = AffineCharge(Rational{BigInt}(b), collect(Pair{Symbol}, d))
 
-_is_constant(x::AffineCharge) = iszero(x.coeff)
+# fast constructor from already-canonical data
+_affine(b, ss::Vector{Symbol}, cs::Vector{Rational{BigInt}}) =
+    AffineCharge(Rational{BigInt}(b), Pair{Symbol, Rational{BigInt}}[s => c for (s, c) in zip(ss, cs)])
 
-function _merge_symbol(x::AffineCharge, y::AffineCharge)
-    _is_constant(x) && return y.symbol
-    _is_constant(y) && return x.symbol
-    x.symbol == y.symbol || error("Cannot combine charges in different symbols ($(x.symbol), $(y.symbol))")
-    return x.symbol
+"""
+    coefficients(x::AffineCharge) -> Dict{Symbol, Rational{BigInt}}
+
+The non-zero coefficients of the symbols in `x` (the constant part is `x.offset`).
+"""
+coefficients(x::AffineCharge) = Dict{Symbol, Rational{BigInt}}(zip(x.syms, x.coeffs))
+
+"""
+    symbols(x::AffineCharge) -> Vector{Symbol}
+
+The symbols that occur in `x` with a non-zero coefficient, sorted.
+"""
+symbols(x::AffineCharge) = copy(x.syms)
+
+_is_constant(x::AffineCharge) = isempty(x.syms)
+
+function Base.:+(x::AffineCharge, y::AffineCharge)
+    _is_constant(y) && return _affine(x.offset + y.offset, x.syms, x.coeffs)
+    _is_constant(x) && return _affine(x.offset + y.offset, y.syms, y.coeffs)
+    return AffineCharge(x.offset + y.offset,
+                        vcat(Pair{Symbol, Rational{BigInt}}[s => c for (s, c) in zip(x.syms, x.coeffs)],
+                             Pair{Symbol, Rational{BigInt}}[s => c for (s, c) in zip(y.syms, y.coeffs)]))
 end
-
-Base.:+(x::AffineCharge, y::AffineCharge) = AffineCharge(_merge_symbol(x, y), x.coeff + y.coeff, x.offset + y.offset)
-Base.:-(x::AffineCharge, y::AffineCharge) = AffineCharge(_merge_symbol(x, y), x.coeff - y.coeff, x.offset - y.offset)
-Base.:-(x::AffineCharge) = AffineCharge(x.symbol, -x.coeff, -x.offset)
-Base.:*(c::Union{Integer, Rational}, x::AffineCharge) = AffineCharge(x.symbol, c * x.coeff, c * x.offset)
+Base.:-(x::AffineCharge) = _affine(-x.offset, x.syms, -x.coeffs)
+Base.:-(x::AffineCharge, y::AffineCharge) = x + (-y)
+function Base.:*(c::Union{Integer, Rational}, x::AffineCharge)
+    iszero(c) && return AffineCharge(0)
+    return _affine(c * x.offset, x.syms, c .* x.coeffs)
+end
 Base.:*(x::AffineCharge, c::Union{Integer, Rational}) = c * x
-Base.:/(x::AffineCharge, c::Union{Integer, Rational}) = AffineCharge(x.symbol, x.coeff / c, x.offset / c)
+Base.:/(x::AffineCharge, c::Union{Integer, Rational}) = _affine(x.offset / c, x.syms, x.coeffs ./ c)
 Base.://(x::AffineCharge, c::Integer) = x / c
 function Base.:*(x::AffineCharge, y::AffineCharge)
     _is_constant(x) && return x.offset * y
     _is_constant(y) && return y.offset * x
     error("The product of two non-constant charges $x and $y is not defined")
 end
+function Base.:/(x::AffineCharge, y::AffineCharge)
+    _is_constant(y) || error("Cannot divide by the non-constant charge $y")
+    return x / y.offset
+end
 
 Base.zero(::Type{AffineCharge}) = AffineCharge(0)
 Base.zero(::AffineCharge) = AffineCharge(0)
 Base.one(::Type{AffineCharge}) = AffineCharge(1)
-Base.iszero(x::AffineCharge) = iszero(x.coeff) && iszero(x.offset)
+Base.iszero(x::AffineCharge) = _is_constant(x) && iszero(x.offset)
 Base.isinteger(x::AffineCharge) = _is_constant(x) && isinteger(x.offset)
 
 Base.convert(::Type{AffineCharge}, x::AffineCharge) = x
@@ -80,10 +121,56 @@ Base.convert(::Type{AffineCharge}, x::Union{Integer, Rational}) = AffineCharge(x
 Base.promote_rule(::Type{AffineCharge}, ::Type{<:Integer}) = AffineCharge
 Base.promote_rule(::Type{AffineCharge}, ::Type{<:Rational}) = AffineCharge
 
-Base.:(==)(x::AffineCharge, y::AffineCharge) =
-    x.coeff == y.coeff && x.offset == y.offset && (iszero(x.coeff) || x.symbol == y.symbol)
+Base.:(==)(x::AffineCharge, y::AffineCharge) = x.offset == y.offset && x.syms == y.syms && x.coeffs == y.coeffs
 Base.hash(x::AffineCharge, h::UInt) =
-    _is_constant(x) ? hash(x.offset, h) : hash((:AffineCharge, x.symbol, x.coeff, x.offset), h)
+    _is_constant(x) ? hash(x.offset, h) : hash((:AffineCharge, x.offset, x.syms, x.coeffs), h)
+
+# ---------------------------------------------------------------------------
+# substitute
+# ---------------------------------------------------------------------------
+
+function _subs_dict(subs)
+    d = Dict{Symbol, Any}()
+    for p in subs
+        p isa Pair{Symbol} || error("Substitutions are given as :symbol => value pairs")
+        v = p.second
+        v isa Union{Integer, Rational, AffineCharge} ||
+            error("Cannot substitute $(p.first) => $v: the value must be rational or an AffineCharge")
+        d[p.first] = v
+    end
+    return d
+end
+
+"""
+    substitute(x, :s => value, …; charge_type = nothing)
+
+Replace the symbols `s` of symbolic charges ([`AffineCharge`](@ref)) by rational
+numbers or by other symbolic charges; symbols not mentioned stay symbolic.  `x` may
+be a charge, a [`U1`](@ref) irrep, a [`ProductIrrep`](@ref) or a
+[`ProductRep`](@ref) (charges that become equal are merged), or any other number
+(returned unchanged).
+
+With `charge_type = T` every u(1) factor of the result is rebuilt with charge type
+`T` (name and normalization kept), so that a generic result evaluated at numbers
+can be compared with a computation done with numeric charges from the start:
+
+```julia
+x = AffineCharge(:x)
+G = SU(2) × U1(:q; charge_type = AffineCharge)
+X = plethysm(G([1], x), SymmetricIrrep([2]))
+substitute(X, :x => 1//3; charge_type = Rational{Int}) ==
+    plethysm((SU(2) × U1(:q))([1], 1//3), SymmetricIrrep([2]))     # true
+```
+"""
+function substitute(x::AffineCharge, subs::Pair...)
+    d = _subs_dict(subs)
+    out = AffineCharge(x.offset)
+    for (s, c) in zip(x.syms, x.coeffs)
+        out = out + c * get(d, s, AffineCharge(s))
+    end
+    return out
+end
+substitute(x::Number, subs::Pair...) = x
 
 _qstr(x::Rational) = denominator(x) == 1 ? string(numerator(x)) : string(numerator(x), "/", denominator(x))
 _qstr(x::Integer) = string(x)
@@ -94,9 +181,15 @@ function Base.show(io::IO, x::AffineCharge)
         print(io, _qstr(x.offset))
         return
     end
-    a = x.coeff
-    s = a == 1 ? "" : a == -1 ? "-" : _qstr(a)
-    print(io, s, x.symbol)
+    coef(b) = b == 1 ? "" : isinteger(b) ? _qstr(b) : "(" * _qstr(b) * ")"
+    for (k, (sym, a)) in enumerate(zip(x.syms, x.coeffs))
+        if k == 1
+            print(io, a < 0 ? "-" : "", coef(abs(a)))
+        else
+            print(io, a > 0 ? " + " : " - ", coef(abs(a)))
+        end
+        print(io, sym)
+    end
     if !iszero(x.offset)
         print(io, x.offset > 0 ? " + " : " - ", _qstr(abs(x.offset)))
     end
@@ -238,4 +331,29 @@ The charge-`(qa + qb)` irrep.
 function tensor_product(a::U1Irrep, b::U1Irrep)
     a.algebra == b.algebra || error("Irreps must be of the same u(1)")
     return U1Irrep(a.algebra, a.charge + b.charge)
+end
+
+# substitute for u(1) algebras and irreps (see `substitute(::AffineCharge, ...)`)
+_ctype(::U1{T}) where {T} = T
+
+_retype_u1(u::U1, ::Nothing) = u
+_retype_u1(u::U1, T::Type) = U1{T}(u.name, u.normalization)
+
+function _as_charge(q, ::Type{T}, u) where {T}
+    T === AffineCharge && return AffineCharge(q)
+    q isa AffineCharge && (_is_constant(q) || error("Charge $q of $u still contains symbols; cannot convert it to $T"))
+    v = q isa AffineCharge ? q.offset : q
+    try
+        return convert(T, v)
+    catch err
+        err isa Union{InexactError, OverflowError, MethodError} || rethrow()
+        error("Charge $v cannot be represented as $T; use a wider charge_type")
+    end
+end
+
+substitute(u::U1, subs::Pair...; charge_type = nothing) = _retype_u1(u, charge_type)
+
+function substitute(r::U1Irrep, subs::Pair...; charge_type = nothing)
+    u = _retype_u1(r.algebra, charge_type)
+    return U1Irrep(u, _as_charge(substitute(r.charge, subs...), _ctype(u), u))
 end

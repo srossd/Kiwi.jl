@@ -358,7 +358,7 @@ function _new_u1s(us::Vector, M::AbstractMatrix, names)
     end
     nm = names === nothing ? [u.name for u in us] : collect(names)
     length(nm) == k || error("Need $k names")
-    T = charge_type(us[1])
+    T = reduce(promote_type, [charge_type(u) for u in us])
     return [U1{T}(Symbol(nm[a]), Kn[a, a]) for a in 1:k], Mq
 end
 
@@ -391,8 +391,10 @@ end
 function change_u1_basis(R::ProductIrrep, M::AbstractMatrix; names = nothing)
     G2 = change_u1_basis(R.algebra, M; names = names)
     lay = _layout(R.algebra)
-    q = [_to_rational(R.factors[i].charge) for i in lay.u1]
-    q2 = Rational{BigInt}.(M) * q
+    S = reduce(promote_type, [typeof(R.factors[i].charge) for i in lay.u1]; init = Rational{BigInt})
+    q = S[R.factors[i].charge for i in lay.u1]          # rational or symbolic charges
+    Mq = Rational{BigInt}.(M)
+    q2 = [sum((Mq[a, b] * q[b] for b in eachindex(q)); init = zero(S)) for a in eachindex(q)]
     fs = Any[R.factors...]
     for (k, i) in enumerate(lay.u1)
         fs[i] = U1Irrep(G2.factors[i], q2[k])

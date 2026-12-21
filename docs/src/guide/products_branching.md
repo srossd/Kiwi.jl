@@ -26,6 +26,26 @@ D = U1(:D; charge_type = AffineCharge)
 charge(tensor_product(U1Irrep(D, Δ₀ + 1//2), U1Irrep(D, Δ₀)))
 ```
 
+An `AffineCharge` is a linear form in any number of symbols.  Linear combinations
+of charges from different symbolic u(1)s are fine, as in a basis change that mixes
+them.  `substitute` then specializes some or all of the symbols.  With `charge_type`,
+it also turns the u(1)s into numeric ones, so the result can be compared with a
+computation done with numbers from the start:
+
+```@example prod
+x, y = AffineCharge(:x), AffineCharge(:y)
+A, B = U1(:A; charge_type = AffineCharge), U1(:B; charge_type = AffineCharge)
+e = change_u1_basis(identity_embedding(A × B), [1 -1; 1 1])
+X = decompose((A × B)(x, y), e)
+```
+
+```@example prod
+substitute(X, :x => 1//2, :y => -1//2; charge_type = Rational{Int})
+```
+
+Products of two non-constant charges stay undefined.  Quadratic quantities (Casimirs,
+Dynkin indices, anomalies) need numeric charges.
+
 ## Product algebras
 
 `ProductAlgebra` (or `×`) stores its factors as a tuple.  You can create irreps by

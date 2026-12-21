@@ -497,3 +497,29 @@ end
 
 anomaly_coefficient(R::ProductIrrep, legs::Integer...; kwargs...) =
     anomaly_coefficient(ProductRep(R), legs...; kwargs...)
+
+# ---------------------------------------------------------------------------
+# substitute (symbolic charges) on products
+# ---------------------------------------------------------------------------
+
+substitute(g::LieAlgebra, subs::Pair...; charge_type = nothing) = g
+substitute(r::Irrep, subs::Pair...; charge_type = nothing) = r
+substitute(X::Rep, subs::Pair...; charge_type = nothing) = X
+
+substitute(G::ProductAlgebra, subs::Pair...; charge_type = nothing) =
+    ProductAlgebra(map(f -> substitute(f, subs...; charge_type = charge_type), G.factors)...)
+
+function substitute(R::ProductIrrep, subs::Pair...; charge_type = nothing)
+    G = substitute(R.algebra, subs...; charge_type = charge_type)
+    return ProductIrrep(G, map(r -> substitute(r, subs...; charge_type = charge_type), R.factors))
+end
+
+function substitute(X::ProductRep, subs::Pair...; charge_type = nothing)
+    G = substitute(X.algebra, subs...; charge_type = charge_type)
+    d = Dict{ProductIrrep, BigInt}()
+    for (R, m) in X.components
+        S = substitute(R, subs...; charge_type = charge_type)
+        d[S] = get(d, S, big(0)) + m
+    end
+    return _product_rep(G, d)
+end

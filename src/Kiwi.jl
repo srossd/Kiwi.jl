@@ -35,7 +35,7 @@ export ⊕, ⊗
 
 # Abstract types, u(1) factors, products and branching
 export AbstractLieAlgebra, AbstractIrrep
-export U1, U1Irrep, AffineCharge, charge, normalization
+export U1, U1Irrep, AffineCharge, charge, normalization, substitute
 export ProductAlgebra, ProductIrrep, ProductRep, ProductCharacter, factors, ×, ⊠
 export flat_highest_weight, flat_character, decompose_character
 export kronecker_coefficient, littlewood_richardson_coefficient, anomaly_coefficient
