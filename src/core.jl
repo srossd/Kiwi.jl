@@ -34,7 +34,7 @@ struct AlgebraData
     coroots::Vector{Vector{Int}}           # positive coroots in simple-coroot coordinates
     Gρ::Vector{Int}                        # G * ρ
     ρρ::Int                                # Gden * (ρ, ρ)
-    weyl_order::Int
+    weyl_order::BigInt
     freud_cache::Dict{UInt64, Vector{Tuple{Vector{Int}, Int, Vector{Int}, Int}}}
     stab_cache::Dict{UInt64, BigInt}
     lock::ReentrantLock

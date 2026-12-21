@@ -418,11 +418,11 @@ function weyl_group_order(g::LieAlgebra)
     n = g.rank
     
     if g.series == :A
-        return factorial(n + 1)
+        return _narrow(factorial(big(n + 1)))
     elseif g.series == :B || g.series == :C
-        return 2^n * factorial(n)
+        return _narrow(big(2)^n * factorial(big(n)))
     elseif g.series == :D
-        return 2^(n-1) * factorial(n)
+        return _narrow(big(2)^(n - 1) * factorial(big(n)))
     elseif g.series == :E
         if n == 6
             return 51840

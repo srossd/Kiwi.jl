@@ -53,6 +53,12 @@ function Base.show(io::IO, rep::Rep)
     print(io, join(terms, " ⊕ "))
 end
 
+# Equality: same algebra and same nonzero multiplicities (Int and BigInt compare equal)
+_nonzero_components(rep::Rep) = Dict{Irrep, BigInt}(r => big(m) for (r, m) in rep.components if !iszero(m))
+Base.:(==)(rep1::Rep, rep2::Rep) =
+    rep1.algebra == rep2.algebra && _nonzero_components(rep1) == _nonzero_components(rep2)
+Base.hash(rep::Rep, h::UInt) = hash((:Rep, rep.algebra, _nonzero_components(rep)), h)
+
 # Addition of representations
 function Base.:+(rep1::Rep, rep2::Rep)
     @assert rep1.algebra == rep2.algebra "Representations must be from the same algebra"
@@ -224,3 +230,7 @@ end
 # Unicode aliases (defined after tensor_product)
 const ⊕ = +
 const ⊗ = tensor_product
+
+# Cubic anomaly of a direct sum (see `anomaly_coefficient(::Irrep)`)
+anomaly_coefficient(rep::Rep) =
+    _narrow(sum((big(m) * anomaly_coefficient(r) for (r, m) in rep.components); init = big(0)))

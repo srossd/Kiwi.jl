@@ -21,6 +21,7 @@ makedocs(
             "Characters" => "guide/characters.md",
             "Tensor Products" => "guide/tensor_products.md",
             "Weyl Groups" => "guide/weyl_groups.md",
+            "Products and Branching" => "guide/products_branching.md",
             "Recoupling Coefficients" => "guide/recoupling.md",
         ],
         "API Reference" => [
@@ -30,6 +31,7 @@ makedocs(
             "Characters" => "api/characters.md",
             "Tensor Products" => "api/tensor_products.md",
             "Weyl Groups" => "api/weyl.md",
+            "Products and Branching" => "api/products.md",
             "Recoupling" => "api/recoupling.md",
         ],
     ],

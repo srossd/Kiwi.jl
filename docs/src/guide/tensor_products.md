@@ -120,6 +120,15 @@ cosh_product(adj)               # 4 × [1,1]
 cosh_product(Irrep(su3, [2, 2]))
 ```
 
+For a real `r`, the same result can be obtained by branching. Use
+[`embedding_from_rep`](@ref)`(r)` to embed the algebra in ``\mathfrak{so}(\dim r)``,
+then decompose the spinor with [`decompose`](@ref): `cosh_product(r)` equals
+``2^{\lceil m_0/2 \rceil}`` times the restricted spinor (the Dirac spinor, meaning both
+chiralities, when ``\dim r`` is even).  This route is far slower, because it expands
+all ``2^{\lfloor \dim r/2 \rfloor}`` weights of the spinor.  `cosh_product` works with
+Weyl-orbit blocks and Levi subalgebras instead, and stays fast for
+representations of dimension 50 and more.
+
 With `half = false` the product runs over all weights and gives the character of the
 exterior algebra ``\Lambda^\bullet r``.  Use [`frobenius_schur_indicator`](@ref) /
 [`is_real`](@ref) to check whether an irrep is real.

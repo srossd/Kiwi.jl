@@ -7,9 +7,12 @@
 *A Julia package for Lie algebra representation theory*
 
 Kiwi.jl provides efficient tools for working with Lie algebras and their
-representations: characters, tensor products, plethysms and Weyl groups, and explicit
-representation matrices, Clebsch–Gordan coefficients and recoupling symbols (F, R, 1j,
-2j, 3j) for every compact simple Lie algebra.
+representations:
+- characters, tensor products, plethysms and Weyl groups;
+- products of simple algebras with u(1) factors;
+- branching rules to regular and special subalgebras, with a plethysm method for su(N), so(N) and sp(N);
+- explicit representation matrices, Clebsch–Gordan coefficients and recoupling
+  symbols (F, R, 1j, 2j, 3j) for every compact simple Lie algebra.
 
 ## Quick Example
 
@@ -31,6 +34,10 @@ println("Multiplicity of trivial: ", result[trivial])
 # Compute characters
 char = character(fund)
 println("Dimension: ", sum(wm.multiplicity for wm in char))
+
+# Branch su(5) to su(3) × su(2) × u(1)
+e = levi_embedding(SU(5), [3])
+println("5̄ → ", decompose(Irrep(SU(5), 0, 0, 0, 1), e))
 ```
 
 ## Installation
@@ -52,6 +59,7 @@ Pages = [
     "guide/characters.md",
     "guide/tensor_products.md",
     "guide/weyl_groups.md",
+    "guide/products_branching.md",
     "guide/recoupling.md",
 ]
 Depth = 2

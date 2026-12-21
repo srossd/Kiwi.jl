@@ -1,10 +1,18 @@
 """
+    AbstractIrrep
+
+Supertype of irreducible representations: [`Irrep`](@ref) (simple algebras),
+[`U1Irrep`](@ref) (u(1) charges) and [`ProductIrrep`](@ref) (direct sums).
+"""
+abstract type AbstractIrrep end
+
+"""
     Irrep
 
 Represents an irreducible representation of a Lie algebra by its highest weight.
 The highest weight is specified by Dynkin labels.
 """
-struct Irrep
+struct Irrep <: AbstractIrrep
     algebra::LieAlgebra
     dynkin_labels::Vector{Int}
     
