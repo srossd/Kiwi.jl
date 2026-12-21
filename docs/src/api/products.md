@@ -33,6 +33,6 @@ Order = [:function]
 
 ```@autodocs
 Modules = [Kiwi]
-Pages = ["branching.jl"]
+Pages = ["branching.jl", "classical_branching.jl"]
 Order = [:function]
 ```

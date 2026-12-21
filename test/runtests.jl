@@ -10,6 +10,7 @@ using Kiwi
     include("test_symmetric.jl")
     include("test_fast_algorithms.jl")
     include("test_products.jl")
+    include("test_classical_branching.jl")
     include("test_recoupling.jl")
     include("test_tensorkit.jl")
 end

@@ -79,6 +79,11 @@ decompose(Irrep(E_series(6), [1, 0, 0, 0, 0, 0]),
           special_embedding(E_series(6), F_series(4)))   # 27 = 1 ⊕ 26
 decompose(Irrep(SO(7), [0, 0, 1]),
           embedding_from_rep(Irrep(G_series(2), [1, 0])))  # g₂ ⊂ so(7): 8 = 1 ⊕ 7
+
+# Out of su(N), so(N) and sp(N), irreps are plethysms of the restricted defining rep.
+# This 3.6×10¹⁰-dimensional so(27) irrep branches to sp(8) in about 0.1 s:
+decompose(Irrep(SO(27), [0,0,0,0,0,0,0,0,0,0,0,1,1]),
+          embedding_from_rep(Irrep(Sp(8), [0, 1, 0, 0])))
 ```
 
 Embeddings come from several sources:
@@ -135,6 +140,10 @@ matrix, scaled metric, positive roots, coroots) computed once and cached:
 * **Branching** projects every weight of the representation, then repeatedly removes
   the highest dominant weight together with the dominant character of its irrep.
   A 147,250-dimensional E₈ irrep branches to e₇ × su(2) in under 0.1 s.
+  Out of su(N), so(N) and sp(N), branching can instead expand Schur and Koike–Terada
+  universal characters of the restricted defining representation (`method = :plethysm`,
+  chosen automatically for small subalgebras).  Its cost does not grow with the
+  dimension of the irrep.
 
 Compared with the previous rational-arithmetic implementation, characters are 10²–10³× faster, tensor
 products 10²–10⁵× and plethysms 10³–10⁶× (e.g. the E₇ character of dimension 10⁸

@@ -159,25 +159,47 @@ _src_check(e::Embedding, R) = _as_product(R.algebra) == _as_product(e.source) ||
     error("$R is not a representation of $(e.source)")
 
 """
-    decompose(R, e::Embedding)
+    decompose(R, e::Embedding; method = :auto)
 
 Branching rule: decompose the representation `R` of `source(e)` (an `Irrep`,
 `ProductIrrep`, `U1Irrep`, `Rep` or `ProductRep`) into irreps of `target(e)`.
+The result is a [`Rep`](@ref) when the target is a simple `LieAlgebra` and a
+[`ProductRep`](@ref) otherwise.
 
-All weights of `R` are projected with the projection matrix; the dominant ones are
-grouped by their u(1) charges, and in each charge sector the highest dominant
-weight is removed together with the dominant character of its irrep until
-nothing is left.  The result is a [`Rep`](@ref) when the target is a simple
-`LieAlgebra` and a [`ProductRep`](@ref) otherwise.
+Two methods are available:
+
+* `method = :projection` works for every embedding.  All weights of `R` are
+  projected with the projection matrix; the dominant ones are grouped by their
+  u(1) charges, and in each charge sector the highest dominant weight is removed
+  together with the dominant character of its irrep until nothing is left.
+* `method = :plethysm` needs the source to be su(N), so(N) or sp(N) (any
+  embedding: regular, special, into products with u(1)s, …).  The restriction of
+  the defining representation is read off the projection matrix, and the irrep is
+  written as a Schur or Koike–Terada universal character of it (with spinor
+  product formulas for the spin irreps and the so(2n) chirality split).  The cost
+  depends only on characters of the subalgebra, so it is much faster than
+  projection for large irreps of high-rank algebras, such as spinors of so(N).
+
+`method = :auto` (default) picks one of the two with a cost estimate.
 
 ```julia
 e = levi_embedding(SU(5), [3])           # su(5) ⊃ su(3) × su(2) × u(1)
 decompose(Irrep(SU(5), [0, 0, 0, 1]), e)
 ```
 """
-function decompose(R, e::Embedding)
+function decompose(R, e::Embedding; method::Symbol = :auto)
     _src_check(e, R)
-    X = _decompose(R, e; check = true)
+    method in (:auto, :projection, :plethysm) ||
+        error("Unknown method $method (use :auto, :projection or :plethysm)")
+    X = if method === :projection
+        _decompose(R, e; check = true)
+    elseif method === :plethysm
+        _is_classical(e.source) ||
+            error("method = :plethysm needs su(N), so(N) or sp(N) as the source algebra, not $(e.source)")
+        _decompose_plethysm(R, e)
+    else
+        _prefer_plethysm(R, e) ? _decompose_plethysm(R, e) : _decompose(R, e; check = true)
+    end
     return e.target isa LieAlgebra ? _to_simple_rep(e.target, X) : X
 end
 

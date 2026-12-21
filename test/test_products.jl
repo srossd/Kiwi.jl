@@ -180,6 +180,22 @@ end
     @test littlewood_richardson_coefficient([2, 1], [1], [2]) == 1
     @test littlewood_richardson_coefficient([3], [1, 1], [1]) == 0
     @test littlewood_richardson_coefficient([2], Int[], [2]) == 1
+    # LR tableaux agree with the symmetric-group characters:
+    # c^λ_{μν} = (1/m!n!) Σ_{α ⊢ m, β ⊢ n} |C_α||C_β| χ^μ(α) χ^ν(β) χ^λ(α ∪ β)
+    function lr_by_characters(λ, μ, ν)
+        m, n = sum(μ; init = 0), sum(ν; init = 0)
+        t = big(0)
+        for α in all_partitions(m), β in all_partitions(n)
+            ρ = sort(vcat(α.parts, β.parts), rev = true)
+            t += Kiwi._class_size(α.parts) * Kiwi._class_size(β.parts) *
+                 Kiwi._mn(μ, α.parts, 1) * Kiwi._mn(ν, β.parts, 1) * Kiwi._mn(λ, ρ, 1)
+        end
+        return div(t, factorial(big(m)) * factorial(big(n)))
+    end
+    for λ in all_partitions(6), k in 1:5, μ in all_partitions(k), ν in all_partitions(6 - k)
+        @test littlewood_richardson_coefficient(λ.parts, μ.parts, ν.parts) ==
+              lr_by_characters(λ.parts, μ.parts, ν.parts)
+    end
     # Σ_ν g(λ, μ, ν) dim ν = dim λ dim μ
     for λ in all_partitions(4), μ in all_partitions(4)
         @test sum(kronecker_coefficient(λ, μ, ν) * dimension(SymmetricIrrep(ν)) for ν in all_partitions(4)) ==

@@ -7,8 +7,9 @@ Plethysms of representations of product algebras.
   `s_λ[V ⊕ W] = Σ_{μ,ν} c^λ_{μν} s_μ[V] ⊗ s_ν[W]`.
 * A u(1) factor of charge q is one-dimensional, so `s_λ[V ⊗ L_q] = s_λ[V] ⊗ L_{nq}`.
 
-Both kinds of coefficients are computed from the symmetric-group characters
-(Murnaghan–Nakayama) already in Kiwi.  `method = :character` instead expands
+Kronecker coefficients are computed from the symmetric-group characters
+(Murnaghan–Nakayama) already in Kiwi, Littlewood–Richardson coefficients by
+counting LR tableaux.  `method = :character` instead expands
 `s_λ = Σ_ρ χ^λ(ρ) p_ρ / z_ρ` on flattened weights and decomposes the result with
 [`decompose_character`](@ref).
 """
@@ -18,7 +19,6 @@ _parts(λ::Partition) = λ.parts
 _parts(λ::AbstractVector{<:Integer}) = Partition(collect(Int, λ)).parts
 
 const _KRONECKER_CACHE = Dict{NTuple{3, Vector{Int}}, BigInt}()
-const _LR_CACHE = Dict{NTuple{3, Vector{Int}}, BigInt}()
 const _COEFF_LOCK = ReentrantLock()
 
 """
@@ -56,34 +56,66 @@ _contains(λ::Vector{Int}, μ::Vector{Int}) = length(μ) <= length(λ) && all(i 
     littlewood_richardson_coefficient(λ, μ, ν)
 
 The Littlewood–Richardson coefficient `c^λ_{μν}` (the multiplicity of `s_λ` in
-`s_μ s_ν`), computed from the character table as the multiplicity of
-`S^μ ⊠ S^ν` in the restriction of `S^λ` to `S_m × S_n`.
+`s_μ s_ν`), counted as the number of Littlewood–Richardson tableaux of shape
+`λ/μ` and content `ν`.
 """
 function littlewood_richardson_coefficient(λ, μ, ν)
     a, b, c = _parts(λ), _parts(μ), _parts(ν)
-    m, n = sum(b; init = 0), sum(c; init = 0)
-    sum(a; init = 0) == m + n || return big(0)
-    (_contains(a, b) && _contains(a, c)) || return big(0)
-    (m == 0) && return big(a == c)
-    (n == 0) && return big(a == b)
-    key = (a, b, c)
-    r = lock(() -> get(_LR_CACHE, key, nothing), _COEFF_LOCK)
+    sum(a; init = 0) == sum(b; init = 0) + sum(c; init = 0) || return big(0)
+    return big(get(_lr_skew(a, b), c, 0))
+end
+
+# ---------------------------------------------------------------------------
+# Littlewood–Richardson: skew Schur expansion  s_{λ/γ} = Σ_ν c^λ_{γν} s_ν
+# ---------------------------------------------------------------------------
+
+const _LR_SKEW_CACHE = Dict{Tuple{Vector{Int}, Vector{Int}}, Dict{Vector{Int}, Int}}()
+
+"""
+    _lr_skew(λ, γ) -> Dict{Vector{Int}, Int}
+
+Coefficients `c^λ_{γν}` of the skew Schur function `s_{λ/γ}`, by enumerating
+Littlewood–Richardson tableaux (semistandard fillings of `λ/γ` whose reverse
+reading word is a lattice word).
+"""
+function _lr_skew(λ::Vector{Int}, γ::Vector{Int})
+    key = (λ, γ)
+    r = lock(() -> get(_LR_SKEW_CACHE, key, nothing), _COEFF_LOCK)
     r === nothing || return r
-    total = big(0)
-    for α in all_partitions(m)
-        x = _mn(b, α.parts, 1)
-        x == 0 && continue
-        sα = _class_size(α.parts)
-        for β in all_partitions(n)
-            y = _mn(c, β.parts, 1)
-            y == 0 && continue
-            ρ = sort(vcat(α.parts, β.parts), rev = true)
-            total += sα * _class_size(β.parts) * x * y * _mn(a, ρ, 1)
+    out = Dict{Vector{Int}, Int}()
+    if _contains(λ, γ)
+        ℓ = length(λ)
+        g = vcat(γ, zeros(Int, ℓ - length(γ)))
+        # cells in reading order: rows top to bottom, each row right to left
+        cells = Tuple{Int, Int}[]
+        for i in 1:ℓ, j in λ[i]:-1:(g[i] + 1)
+            push!(cells, (i, j))
         end
+        T = Dict{Tuple{Int, Int}, Int}()
+        cnt = zeros(Int, ℓ + 1)
+        function rec(k)
+            if k > length(cells)
+                ν = [c for c in cnt if c > 0]
+                out[ν] = get(out, ν, 0) + 1
+                return
+            end
+            i, j = cells[k]
+            hi = get(T, (i, j + 1), typemax(Int))         # row weakly increasing
+            lo = haskey(T, (i - 1, j)) ? T[(i - 1, j)] + 1 : 1   # column strict
+            hi = min(hi, ℓ)
+            for v in lo:hi
+                (v == 1 || cnt[v] < cnt[v - 1]) || continue  # lattice word
+                T[(i, j)] = v
+                cnt[v] += 1
+                rec(k + 1)
+                cnt[v] -= 1
+                delete!(T, (i, j))
+            end
+        end
+        rec(1)
     end
-    r = div(total, factorial(big(m)) * factorial(big(n)))
-    lock(() -> (_LR_CACHE[key] = r), _COEFF_LOCK)
-    return r
+    lock(() -> (_LR_SKEW_CACHE[key] = out), _COEFF_LOCK)
+    return out
 end
 
 # ---------------------------------------------------------------------------

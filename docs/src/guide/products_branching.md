@@ -137,3 +137,42 @@ Projections are exact.  Rows for simple factors are evaluated with checked integ
 arithmetic.  Rows for u(1) factors are evaluated in `Rational{Int}`, and fall back
 to `Rational{BigInt}` on overflow.  If a projected charge does not fit the charge
 type of the target u(1), you get an error that suggests a wider type.
+
+### Branching out of su(N), so(N) and sp(N) by plethysm
+
+When the source algebra is classical, there is a second method,
+`decompose(R, e; method = :plethysm)`.  It works for every embedding: regular or
+special, and into products with u(1) factors.
+
+1. The projection matrix maps the weights `±eᵢ` of the defining representation to
+   weights of the subalgebra.  These give `V`, the restriction of the defining
+   representation.
+2. An irrep of the classical algebra is a Schur function `s_λ[V]` for su(N), or a
+   Koike–Terada universal character `o_λ[V]` or `sp_λ[V]` for so(N) and sp(N).
+3. Spinors are the restricted Dirac spinor, obtained from `cosh_product`, times such
+   characters.
+4. For so(2n), the irreps `L` and `L̄` (with `Lₙ → -Lₙ`) differ by
+   `∏(x^{wᵢ} - x^{-wᵢ})` or `∏(x^{wᵢ/2} - x^{-wᵢ/2})` times another universal
+   character.
+
+Only characters of the subalgebra enter, so the weights of the large irrep are
+never listed.
+
+The default, `method = :auto`, uses the plethysm when the subalgebra has at most half
+the rank of the source algebra, or when the irrep is too large to list its weights.
+Otherwise it projects.  For example, take `so(26) ⊃ f₄` through the 26 of f₄:
+
+```@example prod
+e = embedding_from_rep(Irrep(F_series(4), [0, 0, 0, 1]))
+R = Irrep(SO(26), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1])
+dimension(R)
+```
+
+```@example prod
+X = decompose(R, e)            # milliseconds; the weights of R are never listed
+dimension(X) == dimension(R)
+```
+
+```@example prod
+decompose(Irrep(SO(26), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), e)   # the 4096 spinor
+```
