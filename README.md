@@ -127,6 +127,21 @@ With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, `f_te
 `generator_tensor`, `fusion_vertex` and others give Kiwi's invariants as symmetric tensors for
 use with `@tensor`, including contractions with open legs.
 
+### Real forms
+
+```julia
+rf = RealForm(E_series(7), :E7_7)               # real_forms(g) lists all of them
+decompose(Irrep(E_series(7), [0, 0, 0, 0, 0, 1, 0]), k_embedding(rf))   # K-types: 56 = 28 ⊕ 28̄ of su(8)
+G = SU(2) × SU(2)
+lorentz = RealForm(G, :so31)
+conjugate(lorentz, G([1], [0]))                 # ([0], [1]), while the dual is ([1], [0])
+J, K = generators(lorentz, G([1], [0]))         # rotations and boosts of a Weyl spinor
+reality_type(RealForm(SO(10), :so91), Irrep(SO(10), [0, 0, 0, 0, 1]))   # 1: Majorana–Weyl
+```
+
+`conjugation_map`, `hermitian_form` and `real_structure` give the explicit maps, exactly or in floating
+point, and `contract_diagram` takes complex-conjugate edges.
+
 ### Spinor-type products over weights
 
 ```julia

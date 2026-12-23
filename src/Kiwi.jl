@@ -44,6 +44,11 @@ export identity_embedding, product_embedding, diagonal_embedding, change_u1_basi
 export regular_embedding, levi_embedding, principal_embedding, embedding_from_rep
 export special_embedding, special_subalgebras
 
+# Real forms
+export RealForm, real_forms, complexification, maximal_compact, k_embedding
+export real_rank, is_compact, is_split, satake_diagram, cartan_decomposition
+export cartan_involution, conjugation_map, hermitian_form, reality_type, real_structure
+
 # Explicit modules and recoupling coefficients
 export irrep_module, generators, basis_weights, gt_patterns, clear_recoupling_cache!
 export intertwiner, fusion_tensor
@@ -75,6 +80,7 @@ include("flat_weights.jl")
 include("product_schur.jl")
 include("branching.jl")
 include("classical_branching.jl")
+include("real_forms.jl")
 include("recoupling/linalg.jl")
 include("recoupling/modules.jl")
 include("recoupling/gelfand_tsetlin.jl")
@@ -83,6 +89,8 @@ include("recoupling/disk_cache.jl")
 include("recoupling/symbols.jl")
 include("recoupling/diagrams.jl")
 include("recoupling/vertex_symmetry.jl")
+include("recoupling/real_forms.jl")
+include("recoupling/conjugate_diagrams.jl")
 include("recoupling/tensorkit.jl")
 include("recoupling/precompile.jl")
 
