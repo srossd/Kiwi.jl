@@ -3,9 +3,9 @@
 #
 # Conventions
 # -----------
-# * Θ_λ : V_λ → V_τλ is the map with Θ ρ_λ(X) = ρ_τλ(θX) Θ that sends the highest-weight basis vector
-#   to the highest-weight basis vector.  From Θ Fᵢ v = sᵢ F_τ(i) Θ v it is real and unitary, and
-#   rational in the exact bases.  Θ_τλ Θ_λ = 1, since θ² = 1.
+# * Θ_λ : V_λ → V_τλ is the map with Θ ρ_λ(X) = ρ_τλ(θX) Θ that sends the highest-weight basis
+#   vector to the highest-weight basis vector.  From Θ Fᵢ v = sᵢ F_τ(i) Θ v it is real and unitary,
+#   and rational in the exact bases.  Θ_τλ Θ_λ = 1, since θ² = 1.
 # * V̄_λ has the basis ēᵢ and the action v̄ ↦ conj(ρ_λ(X) v) of X ∈ g_ℝ.  Extended linearly to g_ℂ
 #   it is X ↦ −ρ_λ(θX)ᵀ in an orthonormal basis, the dual composed with θ.  The 2j symbol
 #   gives the isomorphism Z_λᵀ : (dual of V_λ) → V_λ*, hence
@@ -41,7 +41,8 @@ function _theta(r::Irrep, τ::Vector{Int}, painted::Vector{Int}, ::Type{T}) wher
     image = [ws′.index[w[τ]] for w in ws.weights]
     for k in 2:length(ws)
         # Θ [F₁ F₂ …] = [s₁ F_τ(1) Θ, s₂ F_τ(2) Θ, …]
-        B = reduce(hcat, [s(i) * (M′.F[τ[i], image[k]] * blocks[ws.up[i, k]]) for i in 1:n if ws.up[i, k] != 0])
+        B = reduce(hcat, [s(i) * (M′.F[τ[i], image[k]] * blocks[ws.up[i, k]])
+                          for i in 1:n if ws.up[i, k] != 0])
         blocks[k] = B * _lower_right_inverse(M, k)
     end
     Is, Js, Vs = Int[], Int[], T[]
@@ -50,9 +51,6 @@ function _theta(r::Irrep, τ::Vector{Int}, painted::Vector{Int}, ::Type{T}) wher
     end
     return sparse(Is, Js, Vs, dimension(M′), dimension(M))
 end
-
-_factors(R::Irrep) = (R,)
-_factors(R::ProductIrrep) = R.factors
 
 # positions of the basis vectors of V₁ ⊗ V₂ ⊗ … in the basis of V_order[1] ⊗ V_order[2] ⊗ …
 # (last factor fastest in both)
@@ -74,8 +72,8 @@ orthogonal, and `Θ² = 1`.
 * If θ is outer it exchanges irreps whose Dynkin labels are related by the diagram automorphism τ.
   Then `Θ` maps `V_R` to `V_τR`, and `ρ(θX)` above is taken in `V_τR`.
 
-Because of the normalization, `Θ` on the adjoint irrep is θ itself only up to a sign, −1 if the highest root
-vector lies in p.
+Because of the normalization, `Θ` on the adjoint irrep is θ itself only up to a sign, −1 if the
+highest root vector lies in p.
 
 Bases and scalar types `T` are those of [`irrep_module`](@ref).  For a product algebra the basis is
 the Kronecker product of the bases of the factors, the last one running fastest.
@@ -101,8 +99,9 @@ end
 # Generators
 # ---------------------------------------------------------------------------
 
-# (i, N) for each positive root β that is not simple: E_β = [Eᵢ, E_{β−αᵢ}]/N, with N = r + 1 and r the largest
-# number such that β − αᵢ − rαᵢ is a root.  Then [E_β, E_β†] = H_β.
+# (i, k, N) for each positive root β: E_β = [Eᵢ, E_β′]/N, with β′ = β − αᵢ the root number k and
+# N = r + 1, r the largest number such that β′ − rαᵢ is a root.  Then [E_β, E_β†] = H_β.  For a
+# simple root, k = 0 and E_β = Eᵢ.
 function _root_recursion(g::LieAlgebra)
     roots = algebra_data(g).pos_roots_simple
     index = Dict(β => k for (k, β) in enumerate(roots))
@@ -118,7 +117,7 @@ function _root_recursion(g::LieAlgebra)
     end
 end
 
-# E_β for all positive roots, from the matrices of the Eᵢ, permuted by τ
+# E_β for all positive roots, from the matrices of the Eᵢ, with Eᵢ replaced by E_τ(i)
 function _raising_operators(E::Vector{S}, recursion, τ = eachindex(E)) where {S}
     out = S[]
     for (i, k, N) in recursion
@@ -128,13 +127,14 @@ function _raising_operators(E::Vector{S}, recursion, τ = eachindex(E)) where {S
     return out
 end
 
-# For the diagram automorphism τ: (the index of τβ, the sign ε) with E_β ↦ ε E_τβ, for all positive roots β.
+# The diagram automorphism τ on root vectors: (the index of τβ, the sign ε) with E_β ↦ ε E_τβ, for
+# all positive roots β.
 function _twisted_roots(g::LieAlgebra, τ::Vector{Int})
     return _memo((:twisted_roots, g, τ)) do
         roots = algebra_data(g).pos_roots_simple
         index = Dict(β => k for (k, β) in enumerate(roots))
         τ == 1:g.rank && return [(k, 1) for k in eachindex(roots)]
-        E = generators(Irrep(g, [Int(i == 1) for i in 1:g.rank]))[1]     # any faithful irrep
+        E = generators(_defining_irrep(g))[1]           # any faithful irrep will do
         recursion = _root_recursion(g)
         X, Y = _raising_operators(E, recursion), _raising_operators(E, recursion, τ)
         return map(eachindex(roots)) do k
@@ -149,17 +149,15 @@ function _compact_basis(r::Irrep, ::Type{T}) where {T}
     E, F, H = generators(r; T)
     recursion = _root_recursion(r.algebra)
     Es = _raising_operators(E, recursion)
-    # [F_β′, Fᵢ] is the transpose of [Eᵢ, E_β′]
-    Fs = typeof(F)()
-    for (i, k, N) in recursion
-        push!(Fs, k == 0 ? F[i] : (Fs[k] * F[i] - F[i] * Fs[k]) ./ T(N))
-    end
+    # F_β = [F_β′, Fᵢ]/N is the transpose of [Fᵢᵀ, F_β′ᵀ]/N
+    Fs = permutedims.(_raising_operators(permutedims.(F), recursion))
     im_ = Complex{T}(0, 1)
     return (cartan = [im_ * h for h in H], re = [Complex{T}.(e - f) for (e, f) in zip(Es, Fs)],
             im = [im_ * (e + f) for (e, f) in zip(Es, Fs)])
 end
 
-# Bases of g_ℝ ∩ k and g_ℝ ∩ p: the compact generators u with θu = u, and i·u for those with θu = −u
+# Bases of g_ℝ ∩ k and g_ℝ ∩ p: the compact generators u with θu = u, and i·u for those with
+# θu = −u
 function _split_basis(f::_SimpleForm, r::Irrep, ::Type{T}) where {T}
     u = _compact_basis(r, T)
     im_ = Complex{T}(0, 1)
@@ -187,14 +185,13 @@ end
 """
     generators(rf::RealForm, R; T = Float64) -> (k, p)
 
-Matrices of a basis of the real Lie algebra `rf` on the irrep `R` of its complexification: `k` spans
-the maximal compact subalgebra and `p` its complement.  They are sparse matrices with scalar type
-`Complex{T}`, in the basis of [`irrep_module`](@ref) (for a product algebra, the Kronecker product of
-these, the last factor running fastest).
+Matrices of a basis of the real Lie algebra `rf` on the irrep `R` of its complexification: `k`
+spans the maximal compact subalgebra and `p` its complement.  They are sparse matrices with scalar
+type `Complex{T}`, in the same basis as [`cartan_involution`](@ref).
 
-* The elements of `k` are anti-Hermitian and those of `p` Hermitian, for the invariant Hermitian form of
-  the compact form.  For the exact, not orthonormal bases of `T = Rational{BigInt}` this refers
-  to the Gram matrix.
+* The elements of `k` are anti-Hermitian and those of `p` Hermitian, for the invariant Hermitian
+  form of the compact form.  In the exact bases of `T = Rational{BigInt}`, which are not
+  orthonormal, this refers to the Gram matrix.
 * Real linear combinations of `k` and `p` close under the commutator, with
   `[k, k] ⊂ k`, `[k, p] ⊂ p`, `[p, p] ⊂ k`.
 * The basis is the same for every `R`, so the structure constants are too.  Its elements are
@@ -232,8 +229,8 @@ end
 # Conjugation
 # ---------------------------------------------------------------------------
 
-# Gram matrix of the basis of V_R, and the raw 2j symbol (X, scale2) with Z = X·√scale2, for simple
-# algebras and products
+# Gram matrix of the basis of V_R, and the raw 2j symbol (X, scale2) with Z = X·√scale2, for
+# simple algebras and products
 _gram(R::Irrep, ::Type{T}) where {T} = sparse(_full_gram(irrep_module(R; T)))
 _gram(R::ProductIrrep, ::Type{T}) where {T} = reduce(kron, [_gram(r, T) for r in R.factors])
 
@@ -246,21 +243,23 @@ function _raw_twoj(R::ProductIrrep, ::Type{T}) where {T}
     return reduce(kron, first.(zs)), prod(last.(zs))
 end
 
-# M = Θ_λ* Zᵀ = (first)·√(second), as a map between the module bases: v̄ ↦ Σᵢⱼ X[i, j] ⟨v, bᵢ⟩ Θ bⱼ
+# M = Θ_λ* Zᵀ = (first)·√(second), as a map between the module bases:
+# v̄ ↦ Σᵢⱼ X[i, j] ⟨v, bᵢ⟩ Θ bⱼ
 function _raw_conjugation(rf::RealForm, R::AbstractIrrep, ::Type{T}) where {T}
     X, scale2 = _raw_twoj(R, T)
     return cartan_involution(rf, conjugate(R); T) * transpose(X) * _gram(R, T), scale2
 end
 
-# The highest and lowest weight vectors of the module bases have norms that are integers (the basis is
-# made of products of Fᵢ), so the normalization of M is rational.
+# M maps v̄_λ to a unit vector of extremal weight.  The basis vector of that weight is a product of
+# Fᵢ's applied to a highest-weight vector, whose norm is an integer, so the scale of M is rational.
 _exact_sqrt(x::AbstractFloat) = sqrt(x)
 function _exact_sqrt(x::Rational{BigInt})
     n, d = isqrt(numerator(x)), isqrt(denominator(x))
     n^2 // d^2 == x || error("√($x) is not rational (internal error)")
     return n // d
 end
-_exact_sqrt(x) = throw(ArgumentError("this function needs a floating-point type or T = Rational{BigInt}, not $(typeof(x))"))
+_exact_sqrt(x) =
+    throw(ArgumentError("a floating-point type or T = Rational{BigInt} is needed, not $(typeof(x))"))
 
 """
     conjugation_map(rf::RealForm, R; T = Float64) -> SparseMatrixCSC
@@ -272,9 +271,9 @@ The isomorphism from the complex conjugate `V̄_R` of the irrep `R` of `rf` to t
 
 (see [`generators`](@ref)`(rf, R)`).  So `v ↦ M · conj(v)` is an antilinear map commuting with `rf`.
 
-`M = Θ · transpose(twoj(R))`, with `Θ` the [`cartan_involution`](@ref) on `conjugate(R)`.  For the compact form
-it is `transpose(twoj(R))`.  `M` is orthogonal for floating-point `T`.  With `T = Rational{BigInt}` it is exact, in the
-unnormalized bases of [`irrep_module`](@ref).
+`M = Θ · transpose(twoj(R))`, with `Θ` the [`cartan_involution`](@ref) on `conjugate(R)`, so for the
+compact form it is `transpose(twoj(R))`.  `M` is orthogonal for floating-point `T`.  With
+`T = Rational{BigInt}` it is exact, in the unnormalized bases of [`irrep_module`](@ref).
 """
 function conjugation_map(rf::RealForm, R::AbstractIrrep; T::Type = Float64)
     _check_irrep(rf, R)
@@ -289,9 +288,9 @@ The Hermitian form `⟨v, Θw⟩ = v† · form · w` on the irrep `R` that is i
 form `rf`: `X† · form + form · X = 0` for all `X` in [`generators`](@ref)`(rf, R)`.  Its
 `signature` is `(p, q)`, the numbers of positive and negative eigenvalues.
 
-It is unique up to a real factor, fixed here by giving the highest-weight vector norm 1.  It exists only if the
-conjugate and the dual of `R` agree, `conjugate(rf, R) == conjugate(R)`, that is if θ maps `R` to itself; otherwise
-an `ArgumentError` is thrown.  It is definite if `rf` is compact or `R` trivial.
+It is unique up to a real factor, fixed here by giving the highest-weight vector norm 1.  It exists
+only if the conjugate and the dual of `R` agree, `conjugate(rf, R) == conjugate(R)`, that is if θ
+maps `R` to itself; otherwise an `ArgumentError` is thrown.
 
 ```julia
 hermitian_form(RealForm(SU(4), :su22), Irrep(SU(4), [1, 0, 0])).signature       # (2, 2)
@@ -299,20 +298,20 @@ hermitian_form(RealForm(SU(4), :su22), Irrep(SU(4), [1, 0, 0])).signature       
 """
 function hermitian_form(rf::RealForm, R::AbstractIrrep; T::Type = Float64)
     _check_irrep(rf, R)
-    _twist(rf, R) == R || throw(ArgumentError(
-        "$R has no invariant Hermitian form for $rf: its conjugate $(conjugate(rf, R)) is not its dual $(conjugate(R))"))
+    _twist(rf, R) == R || throw(ArgumentError("$R has no invariant Hermitian form for $rf: its " *
+        "conjugate $(conjugate(rf, R)) is not its dual $(conjugate(R))"))
     Θ = cartan_involution(rf, R; T)
-    t = _isfloat(T) ? round(Int, tr(Θ)) : Int(tr(Θ))
-    d = size(Θ, 1)
+    d, t = size(Θ, 1), round(Int, tr(Θ))
     return (form = _gram(R, T) * Θ, signature = (div(d + t, 2), div(d - t, 2)))
 end
 
 """
     real_structure(rf::RealForm, R; T = Float64) -> SparseMatrixCSC
 
-For an irrep `R` with `conjugate(rf, R) == R`, the matrix `J` of the antilinear map `v ↦ J · conj(v)` of `V_R` that
-commutes with the real form `rf`.  It satisfies `J · conj(J) = ±1`, the sign being
-[`reality_type`](@ref)`(rf, R)`: `+1` for a real structure, whose fixed vectors form a real representation, and `-1` for a quaternionic one.
+For an irrep `R` with `conjugate(rf, R) == R`, the matrix `J` of the antilinear map
+`v ↦ J · conj(v)` of `V_R` that commutes with the real form `rf`.  It satisfies `J · conj(J) = ±1`,
+the sign being [`reality_type`](@ref)`(rf, R)`: `+1` for a real structure, whose fixed vectors form a
+real representation, and `-1` for a quaternionic one.
 
 This is [`conjugation_map`](@ref)`(rf, R)`; for a complex irrep an `ArgumentError` is thrown.
 """

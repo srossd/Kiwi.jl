@@ -35,7 +35,8 @@ function _raw_edge(a::AbstractIrrep, rf, ::Type{T}) where {T}
     return transpose(M) * _gram(conjugate(rf, a), T), scale2
 end
 
-# Sum over the dimensions da of A and db of B, in pairs.  The matrices are sparse, by weight conservation.
+# Sum over the dimensions da of A and db of B, in pairs.  By weight conservation most entries vanish,
+# so the matrices are multiplied as sparse ones.
 function _tensordot(A::Array{T}, ia::Vector{_Index}, da, B::Array{T}, ib::Vector{_Index}, db) where {T}
     fa, fb = setdiff(1:ndims(A), da), setdiff(1:ndims(B), db)
     n = prod(size(A)[da]; init = 1)
@@ -46,7 +47,8 @@ end
 
 # The diagram D, with the edges in `conjugated` joined by the conjugation map of rf.  Returns
 # (value, scale2) with one dimension per vertex, then one for each of the legs `open`.
-function _contract_arrays(D::_Diagram, rf::RealForm, conjugated::Vector{Int}, open::Vector{Int}, ::Type{T}) where {T}
+function _contract_arrays(D::_Diagram, rf::RealForm, conjugated::Vector{Int}, open::Vector{Int},
+                          ::Type{T}) where {T}
     nv = length(D.vertices)
     vertices = [_raw_threej(_leg_irreps(D, n)..., T) for n in 1:nv]
     scale2 = ones(T, (length(s) for (_, s) in vertices)..., (1 for _ in open)...)
@@ -83,16 +85,9 @@ end
 
 function _contract_conjugate(D::_Diagram, rf::RealForm, conjugated::Vector{Int}, open, ::Type{T},
                              normalized::Bool) where {T}
-    second_ends = [x for v in D.vertices for (x, second) in v if second]
-    outer = setdiff(eachindex(D.edges), second_ends)
     all(μ -> μ isa Union{Integer, Colon, AbstractVector}, D.channels) || throw(ArgumentError(
-        "diagrams with conjugate edges are contracted without TensorKit: their vertices must be three-leg invariants"))
-    if open !== nothing
-        legs = collect(Any, open)
-        length(legs) == length(outer) && issetequal(legs, D.edges[outer]) || throw(ArgumentError(
-            "`open` must list the open legs $(D.edges[outer])"))
-        outer = [findfirst(isequal(x), D.edges)::Int for x in legs]
-    end
+        "the vertices of a diagram with conjugate edges must be three-leg invariants, not tensors"))
+    outer = _open_edges(D, open)
     if !isempty(outer) || any(μ -> μ isa AbstractVector, D.channels)
         _isfloat(T) && normalized || throw(ArgumentError(
             "open legs and combinations of channels need a floating-point `T` and `normalized = true`"))

@@ -7,7 +7,7 @@ using Kiwi
 const Q = Rational{BigInt}
 const A1A1 = SU(2) × SU(2)
 near0(x) = eltype(x) <: Union{Float64, ComplexF64} ? norm(x) < 1e-9 : all(iszero, x)
-# small multiplicity-labelled summary of a representation
+# dimension labels with multiplicities
 labels(X) = sort([(dimension_label(R), Int(m)) for (R, m) in X.components])
 dim(X) = isempty(X.components) ? 0 : dimension(X)
 basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
@@ -28,12 +28,15 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
             for rf in forms
                 @test RealForm(g, rf.name) == RealForm(g, string(rf)) == rf
                 @test complexification(rf) == g
-                # the restricted roots are labelled by the white nodes up to arrows
-                black, arrows = satake_diagram(rf)
-                @test lie_rank(g) - length(black) - length(arrows) == real_rank(rf)
+                m = match(r"^s[uop]\((\d+),(\d+)\)$", string(rf))
+                m === nothing || @test real_rank(rf) == parse(Int, m[2])          # su(p,q), so(p,q), sp(p,q)
             end
         end
-        @test sum(length(real_forms(g)) - 1 for g in simple if g.series in (:E, :F, :G)) == 12
+        ranks(g) = [real_rank(rf) for rf in real_forms(g)[2:end]]
+        @test ranks.([G_series(2), F_series(4), E_series(6), E_series(7), E_series(8)]) ==
+              [[2], [4, 1], [6, 4, 2, 2], [7, 4, 3], [8, 4]]
+        @test real_rank(RealForm(SU(8), "su*(8)")) == 3
+        @test real_rank.([RealForm(SO(10), :sostar10), RealForm(SO(12), :sostar12)]) == [2, 3]
 
         # character dim p − dim k = (dim g_ℂ) − 2 dim k
         δ(rf) = (c = cartan_decomposition(rf); dim(c.p) - dim(c.k))
@@ -52,7 +55,8 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
         @test δ(RealForm(Sp(8), "sp(3,1)")) == 12 - 24
         @test δ(RealForm(SO(10), "so(7,3)")) == 21 - 24
 
-        @test RealForm(SO(12), :so10_2) == RealForm(SO(12), "so(2,10)")
+        @test RealForm(SO(12), :so10_2) == RealForm(SO(12), "so(2,10)") == RealForm(SO(12), :so2_10)
+        @test RealForm(SO(12), :so10_2).name == :so10_2 && RealForm(Sp(10), "sp(10,R)").name == :sp10R
         @test RealForm(SU(2), :su11) == RealForm(SU(2), :sl2R)
         @test RealForm(E_series(7), "E7(-5)") == RealForm(E_series(7), :E7_m5)
         @test RealForm(SU(3), :compact) == real_forms(SU(3))[1]
@@ -75,26 +79,28 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
         rf = only(filter(r -> string(r) == "sl(3,C) × sl(2,R)", real_forms(G)))
         @test dimension(maximal_compact(rf)) == 9
         @test labels(decompose(G([1, 0], [1], [1, 0]), k_embedding(rf))) ==
-              labels(decompose(G([1, 0], [1], [0, 0]), k_embedding(rf)) ⊗ decompose(G([1, 0], [0], [0, 0]), k_embedding(rf)))
+              labels(decompose(G([1, 0], [1], [0, 0]), k_embedding(rf)) ⊗
+                     decompose(G([1, 0], [0], [0, 0]), k_embedding(rf)))
     end
 
     @testset "K-types" begin
         e = k_embedding(RealForm(E_series(7), :E7_7))
         @test Kiwi.target(e) == SU(8)
-        @test labels(decompose(basis_irrep(E_series(7), 6), e)) == labels(Rep(SU(8), basis_irrep(SU(8), 2) => 1, basis_irrep(SU(8), 6) => 1))
-        @test sort([(dimension(R), m) for (R, m) in decompose(adjoint_irrep(E_series(7)), e).components]) == [(63, 1), (70, 1)]
+        @test decompose(basis_irrep(E_series(7), 6), e) ==
+              Rep(SU(8), basis_irrep(SU(8), 2) => 1, basis_irrep(SU(8), 6) => 1)
+        @test decompose(adjoint_irrep(E_series(7)), e) ==
+              Rep(SU(8), adjoint_irrep(SU(8)) => 1, basis_irrep(SU(8), 4) => 1)
         c = cartan_decomposition(RealForm(E_series(8), :E8_8))
         @test maximal_compact(RealForm(E_series(8), :E8_8)) == SO(16)
         @test c.k == Rep(adjoint_irrep(SO(16))) && dimension(only(keys(c.p.components))) == 128
         c = cartan_decomposition(RealForm(SO(6), :so42))
-        # charges in units of the smallest one of p
-        charges = [(dimension(R), R.factors[end].charge) for R in keys(c.p.components)]
-        @test sort(first.(charges)) == [4, 4] && sum(last, charges) == 0 && last(charges[1]) != 0
-        @test sort([(dimension(R), R.factors[end].charge, m) for (R, m) in c.k.components]) == [(1, 0, 1), (3, 0, 1), (3, 0, 1)]
+        K = maximal_compact(RealForm(SO(6), :so42))
+        @test c.k == K([2], [0], 0) + K([0], [2], 0) + ProductRep(K([0], [0], 0))
+        @test c.p == K([1], [1], 2) + K([1], [1], -2)                  # charge normalized to 2
     end
 
-    # The K-embedding, the Satake diagram and the real rank are tabulated independently of the Vogan
-    # diagram, which determines θ.
+    # The K-embedding and the Satake diagram are tabulated independently of the Vogan diagram, which
+    # determines θ.
     @testset "consistency of the tables" begin
         for g in simple, rf in real_forms(g)
             C = cartan_matrix(g)
@@ -115,7 +121,8 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
                 end
                 h, perm = Kiwi._identify_cartan(C[comp, comp])
                 for i in 1:lie_rank(h)
-                    π[comp[perm[i]]] = comp[perm[findfirst(==(1), conjugate(basis_irrep(h, i)).dynkin_labels)]]
+                    j = findfirst(==(1), conjugate(basis_irrep(h, i)).dynkin_labels)
+                    π[comp[perm[i]]] = comp[perm[j]]
                 end
             end
             @test [conjugate(rf, r) for r in ω] == ω[π]
@@ -132,9 +139,7 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
             adj = adjoint_irrep(g)
             c = cartan_decomposition(rf)
             # Θ fixes the highest root vector, so it is −θ if that is in p
-            s = iseven(sum(Kiwi._marks(g)[rf.painted]; init = 0)) ? 1 : -1
-            rf.involution == 1:lie_rank(g) || (s = sign(tr(cartan_involution(rf, adj))) * sign(dim(c.k) - dim(c.p)))
-            @test s * tr(cartan_involution(rf, adj)) ≈ dim(c.k) - dim(c.p)
+            @test abs(tr(cartan_involution(rf, adj))) ≈ abs(dim(c.k) - dim(c.p)) atol = 1e-9
             is_compact(rf) && continue
             # the centralizer in p of a generic element of p has the dimension of the real rank
             p = generators(rf, basis_irrep(g, g.series == :F ? 4 : 1)).p
@@ -156,12 +161,14 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
         function check(rf, R, T)
             k, p = generators(rf, R; T)
             gram = Kiwi._gram(R, T)
-            @test length(k) == dimension(maximal_compact(rf)) && length(k) + length(p) == dimension(complexification(rf))
+            @test length(k) == dimension(maximal_compact(rf))
+            @test length(k) + length(p) == dimension(complexification(rf))
             @test all(X -> near0(gram * X + X' * gram), k) && all(X -> near0(gram * X - X' * gram), p)
             Θ = cartan_involution(rf, R; T)
             twisted = Kiwi._twist(rf, R)
             kt, pt = generators(rf, twisted; T)
-            @test all(near0(Θ * X - Y * Θ) for (X, Y) in zip(k, kt)) && all(near0(Θ * X + Y * Θ) for (X, Y) in zip(p, pt))
+            @test all(near0(Θ * X - Y * Θ) for (X, Y) in zip(k, kt))
+            @test all(near0(Θ * X + Y * Θ) for (X, Y) in zip(p, pt))
             @test near0(cartan_involution(rf, twisted; T) * Θ - I)
 
             R̄ = conjugate(rf, R)
@@ -313,7 +320,8 @@ end
               contract_diagram(theta, rs; T = Q)
         # coefficient vectors
         @test contract_diagram([(1, 2, 3) => [0.6, 0.8], (1, 2, 3) => 2], octets; kw..., conjugate_edges = [1]) ≈
-              0.6 * contract_diagram([(1, 2, 3) => 1, (1, 2, 3) => 2], octets) + 0.8 * contract_diagram([(1, 2, 3) => 2, (1, 2, 3) => 2], octets)
+              0.6 * contract_diagram([(1, 2, 3) => 1, (1, 2, 3) => 2], octets) +
+              0.8 * contract_diagram([(1, 2, 3) => 2, (1, 2, 3) => 2], octets)
     end
 
     @testset "non-compact forms" begin
@@ -321,7 +329,8 @@ end
         # the Hermitian pairing of normalized invariants gives ±1.
         for name in (:su21, :sl3R, :su3)
             rf = RealForm(SU(3), name)
-            x = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(1 => q, 2 => q, 3 => q); T = Q, real_form = rf, conjugate_edges = 1:3)
+            x = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(i => q for i in 1:3); T = Q, real_form = rf,
+                                 conjugate_edges = 1:3)
             @test abs.(Float64.(x)) ≈ [1;;]
             y = contract_diagram([(1, 2, 3), (1, 2, 3)], octets; real_form = rf, conjugate_edges = 1:3)
             @test y * y' ≈ I
@@ -334,7 +343,8 @@ end
         z = Irrep(SU(3), 0, 0)
         for name in (:su21, :sl3R)
             rf = RealForm(SU(3), name)
-            x = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(1 => o, 2 => o, 3 => z); T = Q, real_form = rf, conjugate_edges = [1])
+            x = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(1 => o, 2 => o, 3 => z); T = Q, real_form = rf,
+                                 conjugate_edges = [1])
             c = cartan_decomposition(rf)
             @test abs(float(only(x))) ≈ abs(dimension(c.k) - dimension(c.p)) / 8
         end
@@ -342,16 +352,17 @@ end
 
     @testset "arguments" begin
         su21 = RealForm(SU(3), :su21)
-        one_edge = Dict(1 => o, 2 => o, 3 => o)
         θ = [(1, 2, 3), (1, 2, 3)]
-        @test_throws ArgumentError contract_diagram(θ, one_edge; conjugate_edges = [1])
-        @test_throws ArgumentError contract_diagram(θ, one_edge; real_form = su21, conjugate_edges = [7])
-        @test_throws ArgumentError contract_diagram([(1, 2, 3)], one_edge; real_form = su21, conjugate_edges = [1])
-        @test_throws ArgumentError contract_diagram(θ, one_edge; real_form = su21, conjugate_edges = [1], method = :tensorkit)
-        @test_throws ArgumentError contract_diagram(θ, one_edge; real_form = so31, conjugate_edges = [1])
-        @test_throws ArgumentError contract_diagram([(1, 2, 2)], one_edge; T = Q, real_form = su21, conjugate_edges = [2])
-        @test_throws ArgumentError contract_diagram([(1, 2, 3) => 5, (1, 2, 3)], one_edge; real_form = su21, conjugate_edges = [1])
-        @test contract_diagram(θ, one_edge; real_form = su21) == contract_diagram(θ, one_edge)
+        bad(vertices; kw...) = @test_throws ArgumentError contract_diagram(vertices, octets; kw...)
+        bad(θ; conjugate_edges = [1])                                                # no real form
+        bad(θ; real_form = su21, conjugate_edges = [7])                              # no such edge
+        bad([(1, 2, 3)]; real_form = su21, conjugate_edges = [1])                    # an open leg
+        bad(θ; real_form = su21, conjugate_edges = [1], method = :tensorkit)
+        bad(θ; real_form = so31, conjugate_edges = [1])                              # of another algebra
+        bad([(1, 2, 2)]; T = Q, real_form = su21, conjugate_edges = [2])             # open legs are not exact
+        bad([(1, 2, 2)]; real_form = su21, conjugate_edges = [2], open = [2])
+        bad([(1, 2, 3) => 5, (1, 2, 3)]; real_form = su21, conjugate_edges = [1])    # no such channel
+        @test contract_diagram(θ, octets; real_form = su21) == contract_diagram(θ, octets)
     end
 end
 

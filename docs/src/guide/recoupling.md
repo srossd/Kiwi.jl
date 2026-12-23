@@ -199,6 +199,9 @@ rational; the square roots come only from normalizing the vertices and the edges
 `normalized = false` the result is `(value, scale2)`, for `value · √scale2` entry by entry, also over
 a prime field.  Sums over multiplicity labels in general mix different square roots.
 
+Edges can also be complex-conjugated with respect to a non-compact real form, see
+[Conjugate edges in diagrams](@ref).
+
 ### Vertices with equal legs
 
 When legs of a vertex carry the same irrep, its channels can be chosen to be symmetric or antisymmetric

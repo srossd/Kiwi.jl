@@ -8,8 +8,8 @@
 
 A Julia package for the representation theory of Lie algebras.  Kiwi covers
 irreps, characters, tensor products, plethysms and Weyl groups for every simple Lie
-algebra.  It also handles products with u(1) factors, branching rules, and explicit
-representation matrices with recoupling coefficients.  All computations are exact.
+algebra.  It also handles products with u(1) factors, branching rules, real forms, and
+explicit representation matrices with recoupling coefficients.  All computations are exact.
 
 ## Installation
 

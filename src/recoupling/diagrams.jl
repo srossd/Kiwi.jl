@@ -280,7 +280,8 @@ struct _Diagram{R <: AbstractIrrep}
 end
 _leg_irreps(D::_Diagram, n::Int) = [second ? D.seconds[x] : D.irreps[x] for (x, second) in D.vertices[n]]
 
-# `conjugate_edges` are the labels of the edges with second ends in conjugate(real_form, a) instead of conjugate(a)
+# `conjugate_edges` are the labels of the edges with second ends in conjugate(real_form, a) instead
+# of conjugate(a)
 function _parse_diagram(vertices, irreps, basis::Symbol, real_form = nothing, conjugate_edges = ())
     isempty(vertices) && throw(ArgumentError("a diagram needs at least one vertex"))
     rep = irreps isa AbstractVector ? Dict(irreps) : irreps
@@ -305,7 +306,9 @@ function _parse_diagram(vertices, irreps, basis::Symbol, real_form = nothing, co
         i = findfirst(isequal(x), edges)
         i in second || throw(ArgumentError("the conjugate edge $(repr(x)) must appear twice in the diagram"))
     end
-    seconds = [any(isequal(x), conjugate_edges) ? conjugate(real_form, r) : conjugate(r) for (x, r) in zip(edges, rs)]
+    seconds = map(edges, rs) do x, r
+        any(isequal(x), conjugate_edges) ? conjugate(real_form, r) : conjugate(r)
+    end
     D = _Diagram(edges, rs, seconds, legs, channels, fill(false, length(legs)))
     for (n, μ) in enumerate(channels)
         μ isa Union{Integer, Colon, Symbol, Partition, AbstractVector} || continue
@@ -319,6 +322,16 @@ function _parse_diagram(vertices, irreps, basis::Symbol, real_form = nothing, co
         end
     end
     return D
+end
+
+# the numbers of the edges that appear once, in the order of the labels `open` if given
+function _open_edges(D::_Diagram, open)
+    outer = setdiff(eachindex(D.edges), [x for v in D.vertices for (x, second) in v if second])
+    open === nothing && return outer
+    legs = Int[something(findfirst(isequal(x), D.edges), 0) for x in open]
+    (issetequal(legs, outer) && allunique(legs)) || throw(ArgumentError(
+        "`open` must list the labels that appear once: $(join(repr.(D.edges[outer]), ", "))"))
+    return legs
 end
 
 # (D, coefficients, open, T), where coefficients[n] is the channel of the vertex n in the basis of
@@ -375,22 +388,23 @@ features marked †.
 `real_form`, a [`RealForm`](@ref) of the algebra of the diagram.  Such an edge has a leg in `a` at its first
 end and a leg in [`conjugate`](@ref)`(real_form, a)`, instead of the dual of `a`, at its second end.
 They are joined with `M =` [`conjugation_map`](@ref)`(real_form, a)` instead of the 2j symbol:
-`Σᵢⱼ s[… j …] M[i, j] t[… i …]`, with `j` the index of the first end.  For the compact form this is an ordinary edge.
+`Σᵢⱼ s[… j …] M[i, j] t[… i …]`, with `j` the index of the first end.  For the compact form this is
+an ordinary edge.
 
-`M` contains the Cartan involution θ.  If the conjugate edges are those between two groups of vertices, with all first ends in
-one group, the result is covariant under the whole real form, with `θX` in place of `X` acting on
-the open legs of the second group.  Other diagrams, such as a loop through a single
-conjugate edge, are only invariant under K.
+`M` contains the Cartan involution θ.  If the conjugate edges are those between two groups of
+vertices, with all first ends in one group, the result is covariant under the whole real form, with
+`θX` in place of `X` acting on the open legs of the second group.  Other diagrams, such as a loop
+through a single conjugate edge, are only invariant under K.
 
-Kiwi evaluates these diagrams by contracting explicit arrays, so the cost grows with the dimensions of the
-irreps.  TensorKit is not used: open legs give a plain array, with the legs in the order of
-`open`, and vertices cannot be tensors.  Exact and prime-field `T` are available for closed diagrams, as above.
+Kiwi evaluates these diagrams by contracting explicit arrays, so the cost grows with the dimensions
+of the irreps.  TensorKit is not used: open legs give a plain array, with the legs in the order of
+`open`, and vertices cannot be tensors.  Exact and prime-field `T` are available for closed diagrams.
 
 ```julia
-so31 = RealForm(SU(2) × SU(2), :so31)
 G = SU(2) × SU(2)
 # tr σ^μ, for σ^μ the invariant of (½,0) ⊗ (0,½) ⊗ (½,½): only the time component is not zero
-contract_diagram([(:s, :s, :V) => 1], (s = G([1], [0]), V = G([1], [1])); real_form = so31, conjugate_edges = [:s])
+contract_diagram([(:s, :s, :V) => 1], (s = G([1], [0]), V = G([1], [1]));
+                 real_form = RealForm(G, :so31), conjugate_edges = [:s])
 ```
 
 # Example
