@@ -56,7 +56,9 @@ function fusion_vertex end
 The normalized invariant of `V_a ⊗ V_b ⊗ V_c`, as a TensorKit tensor
 `V_a ⊗ V_b ⊗ V_c ← 1`.  As an array it is `threej(a, b, c)[:, :, :, μ]`, with `Σ |·|² = 1`.
 `μ` is as in [`fusion_vertex`](@ref), for `a ⊗ b → c̄` (`:` gives
-`V_a ⊗ V_b ⊗ V_c ← M`).  Needs TensorKit.
+`V_a ⊗ V_b ⊗ V_c ← M`), or the symmetry of the channel under permutations of equal legs:
+`:symmetric`, `:antisymmetric` or a [`Partition`](@ref), see [`symmetric_channels`](@ref).
+Needs TensorKit.
 """
 function invariant_vertex end
 

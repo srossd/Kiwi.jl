@@ -35,6 +35,7 @@ SqrtRational
 ```@docs
 ninej
 contract_diagram
+symmetric_channels
 ```
 
 ## Invariant tensors (TensorKit)

@@ -66,6 +66,9 @@ end
 function Kiwi.invariant_vertex(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep, μ = nothing;
                                T::Type = Float64)
     _same_algebra(a, b, c)
+    if μ isa Union{Symbol, Kiwi.Partition}
+        μ = Kiwi.symmetric_channels(a, b, c; T).U[:, Kiwi._channel_of_type(μ, a, b, c)]
+    end
     U, keep = _channels(μ, _nsymbol(a, b, conjugate(c)), T)
     Va, Vb, Vc = tensorkit_space(a; T), tensorkit_space(b; T), tensorkit_space(c; T)
     M = _space(unit(sectortype(Va)), size(U, 2))

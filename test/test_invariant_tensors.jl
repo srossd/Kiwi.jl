@@ -100,6 +100,22 @@ const qb = Irrep(SU(3), 0, 1)
             @test size(x) == size(y) && isapprox(x, y; atol = 1e-12)
         end
         @test_throws ArgumentError contract_diagram(tet, Dict(i => o for i in 1:6); method = :tensorkit, T = Rational{BigInt})
+        # channels adapted to permutations: free, by number and by type
+        x, y = (contract_diagram([tet[1] => :antisymmetric, tet[2], tet[3] => 2, tet[4]], Dict(i => o for i in 1:6);
+                                 channels = :symmetric, method) for method in (:tensorkit, :recoupling))
+        @test x ≈ y && maximum(abs, y) > 1e-3
+        # open legs: self-energies with f or d at either end are diagonal, 1/8 of the loop
+        loop = contract_diagram([(:x, :a, :b), (:y, :a, :b)], (x = o, y = o, a = o, b = o); channels = :symmetric)
+        @test size(loop) == (2, 2) && norm(loop[1, 2]) < 1e-12 && norm(loop[2, 1]) < 1e-12
+        ff = contract_diagram([(:x, :a, :b) => :antisymmetric, (:y, :a, :b) => :antisymmetric], (x = o, y = o, a = o, b = o))
+        @test loop[2, 2] ≈ ff && norm(ff) ≈ norm(loop[1, 1]) ≈ 1 / sqrt(8)
+        # f and d are the antisymmetric and symmetric channels of three adjoints
+        Z = cup_tensor(o)
+        for (t, λ) in ((f_tensor(SU(3)), :antisymmetric), (d_tensor(SU(3)), :symmetric))
+            v = invariant_vertex(o, o, o, λ)
+            @tensor w[a b; c] := v[a b k] * conj(Z[c k])          # v with its last leg turned
+            @test abs(dot(w, t')) ≈ norm(w) * norm(t)
+        end
     end
 
     @testset "Diagrams" begin

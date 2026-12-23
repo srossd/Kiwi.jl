@@ -277,7 +277,8 @@ end
 function _contract_with_tensorkit end
 
 """
-    contract_diagram(vertices, irreps; T = Float64, normalized = true, method = :auto, open = nothing)
+    contract_diagram(vertices, irreps; T = Float64, normalized = true, channels = :threej,
+                     method = :auto, open = nothing)
 
 Contract a network of invariant tensors.
 
@@ -287,6 +288,8 @@ Contract a network of invariant tensors.
     - `(:a, :b, :c)`, the invariant [`threej`](@ref) of its three legs, for every
       multiplicity label;
     - `(:a, :b, :c) => μ`, for one multiplicity label (an integer);
+    - `(:a, :b, :c) => λ`, for the channel with a given symmetry under permutations of its equal
+      legs: `:symmetric`, `:antisymmetric` or a [`Partition`](@ref).  There must be exactly one;
     - `(:a, :b, :c) => u`, for the combination of channels with coefficients `u` (a vector) †;
     - `(:a, :b, …) => t`, any invariant TensorMap `t` in `V_a ⊗ V_b ⊗ … ← 1`, with any number
       of legs †.
@@ -301,6 +304,9 @@ result (default: order of appearance).
 A closed diagram gives a number and an open one a TensorMap `V_open₁ ⊗ … ← 1`.  If some
 vertices have no `μ`, the result is an array of these, with one index per such vertex, in order.
 
+* `channels = :threej` labels the channels of each vertex as [`threej`](@ref) does.
+  `channels = :symmetric` uses the basis of [`symmetric_channels`](@ref), adapted to the
+  permutations of equal legs.
 * `T = Float64` or `BigFloat` gives floating-point numbers.
 * `T = Rational{BigInt}` gives exact values.  Every entry of a closed diagram is a
   [`SqrtRational`](@ref), `±√q`.
@@ -319,13 +325,33 @@ o = Irrep(SU(3), 1, 1)
 # tetrahedron: size (2, 2, 2, 2), one multiplicity index per vertex
 contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6);
                  T = Rational{BigInt})
+# the same with four (normalized) structure constants fᵃᵇᶜ: ±1/16
+contract_diagram([v => :antisymmetric for v in [(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)]],
+                 Dict(i => o for i in 1:6); T = Rational{BigInt})
 ```
 """
 function contract_diagram(vertices, irreps; T::Type = Float64, normalized::Bool = true,
-                          method::Symbol = :auto, open = nothing)
+                          channels::Symbol = :threej, method::Symbol = :auto, open = nothing)
+    channels in (:threej, :symmetric) || throw(ArgumentError("channels must be :threej or :symmetric"))
     method in (:auto, :recoupling, :tensorkit) ||
         throw(ArgumentError("method must be :auto, :recoupling or :tensorkit"))
     entries, rep, edges, times = _parse_diagram(vertices, irreps)
+    number = Dict(x => i for (i, x) in enumerate(edges))
+    visited = Set{Any}()
+    verts = map(entries) do (labels, _)
+        _Legs(map(x -> (second = x in visited; push!(visited, x); (number[x], second)), labels))
+    end
+    legs(n) = [second ? conjugate(rep[edges[x]]) : rep[edges[x]] for (x, second) in verts[n]]
+
+    # channels given by their symmetry, and vertices whose index is in the adapted basis
+    adapted = Bool[channels == :symmetric && (μ === nothing || μ === (:) || μ isa Integer) for (_, μ) in entries]
+    entries = map(enumerate(entries)) do (n, (labels, μ))
+        μ isa Union{Symbol, Partition} || return (labels, μ)
+        length(labels) == 3 || throw(ArgumentError("vertex $n has $(length(labels)) legs, not three"))
+        adapted[n] = true
+        return (labels, _channel_of_type(μ, legs(n)...))
+    end
+
     simple = all(==(2), values(times)) &&
         all(((labels, μ),) -> length(labels) == 3 && (μ === nothing || μ === (:) || μ isa Integer), entries)
     if method == :tensorkit || (method == :auto && !simple)
@@ -334,28 +360,53 @@ function contract_diagram(vertices, irreps; T::Type = Float64, normalized::Bool 
             "floating-point `T` and `normalized = true`"))
         isempty(methods(_contract_with_tensorkit)) &&
             throw(ArgumentError("this diagram needs TensorKit: run `using TensorKit` first"))
-        return _contract_with_tensorkit(entries, rep, edges, times; open, T)
+        return _contract_adapted_with_tensorkit(entries, adapted, legs, rep, edges, times; open, T)
     end
     simple || throw(ArgumentError(
         "`method = :recoupling` needs a closed diagram of three-leg vertices with integer channels"))
     open === nothing || isempty(open) || throw(ArgumentError("the diagram has no open legs"))
 
-    number = Dict(x => i for (i, x) in enumerate(edges))
-    visited = Set{Any}()
-    verts = map(entries) do (labels, _)
-        _Legs(map(x -> (second = x in visited; push!(visited, x); (number[x], second)), labels))
-    end
     value, scale2 = _raw_diagram(_Legs[verts...], [rep[x] for x in edges], T)
-    index = map(enumerate(entries)) do (n, (_, μ))
-        μ isa Integer || return Colon()
-        1 <= μ <= size(value, n) || throw(ArgumentError(
-            "multiplicity label $μ of vertex $n out of range 1:$(size(value, n))"))
-        return Int(μ)
+    index = Any[μ isa Integer ? _check_channel(μ, size(value, n), n) : Colon() for (n, (_, μ)) in enumerate(entries)]
+    if _isfloat(T) && any(adapted)
+        # the scale of the raw channels depends on the scalar type: normalize them first
+        value, scale2 = _restore.(value, scale2, T), ones(T, size(value))
+    end
+    for n in findall(adapted)
+        size(value, n) == 0 && continue
+        if _isfloat(T)
+            value = _along(value, n, transpose(symmetric_channels(legs(n)...; T).U))
+            continue
+        end
+        # the vertex n is Σ_μ W[i, μ] · (raw channel μ), and scale2 contains 1/(its norm²)
+        ch = _adapted_channels(legs(n)...)
+        value = _along(value, n, T.(ch.W))
+        shape = ntuple(d -> d == n ? length(ch.n) : 1, ndims(value))
+        scale2 = scale2 .* reshape(T.(ch.n ./ ch.norms), shape)
     end
     value, scale2 = value[index...], scale2[index...]
     normalized || return (value = value, scale2 = scale2)
     _check_normalisable(T)
     return _restore.(value, scale2, T)
+end
+
+function _check_channel(μ, N, n)
+    1 <= μ <= N || throw(ArgumentError("multiplicity label $μ of vertex $n out of range 1:$N"))
+    return Int(μ)
+end
+
+# TensorKit works with the channels of `threej`; change basis before or after
+function _contract_adapted_with_tensorkit(entries, adapted, legs, rep, edges, times; open, T)
+    U = Dict(n => symmetric_channels(legs(n)...; T).U for n in findall(adapted))
+    entries = map(enumerate(entries)) do (n, (labels, μ))
+        adapted[n] && μ isa Integer ? (labels, U[n][:, _check_channel(μ, size(U[n], 2), n)]) : (labels, μ)
+    end
+    x = _contract_with_tensorkit(entries, rep, edges, times; open, T)
+    free = [n for (n, (_, μ)) in enumerate(entries) if μ === nothing || μ === (:)]
+    for (d, n) in enumerate(free)
+        adapted[n] && (x = _along(x, d, transpose(U[n])))
+    end
+    return x
 end
 
 # ---------------------------------------------------------------------------

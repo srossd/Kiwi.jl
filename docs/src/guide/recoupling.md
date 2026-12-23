@@ -198,6 +198,32 @@ rational; the square roots come only from normalizing the vertices and the edges
 `normalized = false` the result is `(value, scale2)`, for `value · √scale2` entry by entry, also over
 a prime field.  Sums over multiplicity labels in general mix different square roots.
 
+### Vertices with equal legs
+
+When legs of a vertex carry the same irrep, its channels can be chosen to be symmetric or antisymmetric
+under their permutations (or, for three equal legs, of the mixed type ``[2,1]``).
+[`symmetric_channels`](@ref) computes this basis exactly, for any irreps of any algebra:
+
+```@example rc
+symmetric_channels(a, a, a)                  # columns: d and f, in terms of the channels of threej
+```
+
+`contract_diagram` accepts these symmetries as channels, or uses the adapted basis everywhere with
+`channels = :symmetric`.  Structure constants ``f^{abc}`` are the antisymmetric channel of three
+adjoints of any simple algebra, and ``d^{abc}`` the symmetric channel for ``\mathfrak{su}(n)``:
+
+```@example rc
+contract_diagram([v => :antisymmetric for v in tetrahedron],
+                 Dict(i => adjoint_irrep(E_series(6)) for i in 1:6); T = Rational{BigInt})
+```
+
+Vertices are normalized to 1, so this is ``ffff / (h^∨ \dim \mathfrak{g})^2 = 1/(2 \dim \mathfrak{g})``.
+In this basis the diagrams of f's and d's are single entries, with no sum over channels, and
+entries that vanish by symmetry are exactly zero.  The overall sign of each channel is a convention.
+F- and R-symbols and fusion tensors keep the channels described under *Conventions*.
+
+### Cost
+
 The cost grows with the number of legs that are open at the same time.  Kiwi orders the vertices
 to keep this small.  Exact arithmetic is slower than `Float64` mostly through the modules
 of the intermediate irreps.

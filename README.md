@@ -120,6 +120,7 @@ you like:
 ninej(a, a, a, a, a, a, a, a, a)                # {8 8 8; 8 8 8; 8 8 8}, one index per multiplicity
 contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => a for i in 1:6);
                  T = Rational{BigInt})          # tetrahedron of octets: 11/140, -√(9/3920), …
+symmetric_channels(a, a, a)                     # channels by permutation symmetry: dᵃᵇᶜ and fᵃᵇᶜ
 ```
 
 With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, `f_tensor`,

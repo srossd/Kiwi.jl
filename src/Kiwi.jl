@@ -51,7 +51,7 @@ export enable_disk_cache!, disable_disk_cache!, clear_disk_cache!, disk_cache_in
 export nsymbol, fsymbol, rsymbol, asymbol, bsymbol, onej, twoj, threej, SqrtRational
 
 # Diagrams, and invariant tensors (methods in the TensorKit extensions)
-export ninej, contract_diagram
+export ninej, contract_diagram, symmetric_channels
 export tensorkit_sector, tensorkit_space
 export fusion_vertex, invariant_vertex, cup_tensor
 export generator_tensor, f_tensor, d_tensor
@@ -82,6 +82,7 @@ include("recoupling/intertwiners.jl")
 include("recoupling/disk_cache.jl")
 include("recoupling/symbols.jl")
 include("recoupling/diagrams.jl")
+include("recoupling/vertex_symmetry.jl")
 include("recoupling/tensorkit.jl")
 include("recoupling/precompile.jl")
 
