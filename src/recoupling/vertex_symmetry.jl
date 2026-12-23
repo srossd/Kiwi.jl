@@ -90,7 +90,7 @@ end
 
 Basis of the invariants of `V_a ⊗ V_b ⊗ V_c` adapted to the permutations of the legs that carry
 the same irrep.  Channel `i` is the normalized invariant `Σ_μ U[μ, i] · threej(a, b, c)[:, :, :, μ]`,
-with `U` an orthogonal matrix, and `types[i]` is its symmetry, a [`Partition`](@ref):
+with `U` an orthogonal matrix, and `types[i]` is its symmetry, a `Partition`:
 
 * two equal legs: `[2]` (symmetric) or `[1,1]` (antisymmetric);
 * three equal legs: `[3]` (symmetric), `[2,1]` or `[1,1,1]` (antisymmetric).  Channels of type

@@ -289,7 +289,7 @@ Contract a network of invariant tensors.
       multiplicity label;
     - `(:a, :b, :c) => μ`, for one multiplicity label (an integer);
     - `(:a, :b, :c) => λ`, for the channel with a given symmetry under permutations of its equal
-      legs: `:symmetric`, `:antisymmetric` or a [`Partition`](@ref).  There must be exactly one;
+      legs: `:symmetric`, `:antisymmetric` or a `Partition`.  There must be exactly one;
     - `(:a, :b, :c) => u`, for the combination of channels with coefficients `u` (a vector) †;
     - `(:a, :b, …) => t`, any invariant TensorMap `t` in `V_a ⊗ V_b ⊗ … ← 1`, with any number
       of legs †.
