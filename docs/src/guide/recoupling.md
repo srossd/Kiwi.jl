@@ -150,6 +150,7 @@ symbol has a raw form, `normalized = false`, that takes no square roots:
 | `asymbol(a,b,c; T)` | `(A, norms, scale2)` | ``\sqrt{\text{scale2}}\,A[μν]/\sqrt{n_{\rm cup} n_{\rm unit} n_μ n_ν}`` |
 | `bsymbol(a,b,c; T)` | `(B, norms, scale2)` | ``\sqrt{\text{scale2}}\,B[μν]/\sqrt{n_μ n_ν n_{\rm cup} n_{\rm unit}}`` |
 | `fusion_tensor(a,b,c; T)` | `(C, gram_a, gram_b, gram_c, norms2)` | ``(R_a ⊗ R_b)\, C_μ R_c^{-1}/\sqrt{n_μ}`` |
+| `ninej(…; T)`, `contract_diagram(…; T)` | `(value, scale2)` | ``\sqrt{\text{scale2}}\,\text{value}``, entry by entry |
 
 The 1j symbol `onej(a)` is a sign computed once, exactly, and cached per irrep.
 
@@ -167,21 +168,147 @@ P = Kiwi.Fp{2305843009213693951}                    # 2⁶¹ − 1
 fsymbol(a, a, a, a, a, a; T = P, normalized = false).F[1, 1, 1, 1]
 ```
 
+## 9j symbols and diagrams
+
+Any closed network of invariant tensors can be evaluated by recoupling: Kiwi expands it in fusion
+trees and only uses the symbols above.  [`ninej`](@ref) returns the unitary 9j recoupling
+coefficient, with one index per vertex for the multiplicity labels:
+
+```@example rc
+ninej(q, qb, a, qb, q, a, a, a, a; T = Rational{BigInt})[:, 1, 1, 1, 1, :]
+```
+
+For ``\mathfrak{su}(2)`` it equals
+``\sqrt{(2j_{12}+1)(2j_{34}+1)(2j_{13}+1)(2j_{24}+1)}`` times Wigner's 9j symbol.
+
+[`contract_diagram`](@ref) evaluates any network.  List the vertices by their edge labels, and give
+the irrep of each edge.  A tetrahedron of octets, with one multiplicity index per vertex:
+
+```@example rc
+tetrahedron = [(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)]
+contract_diagram(tetrahedron, Dict(i => a for i in 1:6); T = Rational{BigInt})[:, :, 1, 1]
+```
+
+An edge carries its irrep at the end listed first and the conjugate irrep at the other.
+The vertices are the normalized 3j symbols [`threej`](@ref), and the edges are joined with the 2j
+symbols [`twoj`](@ref).
+
+Every entry is ``±\sqrt{q}`` with ``q`` rational, for any algebra and any multiplicity, and
+`T = Rational{BigInt}` returns it exactly.  In the rational gauge the whole computation is
+rational; the square roots come only from normalizing the vertices and the edges.  With
+`normalized = false` the result is `(value, scale2)`, for `value · √scale2` entry by entry, also over
+a prime field.  Sums over multiplicity labels in general mix different square roots.
+
+### Vertices with equal legs
+
+When legs of a vertex carry the same irrep, its channels can be chosen to be symmetric or antisymmetric
+under their permutations (or, for three equal legs, of the mixed type ``[2,1]``).
+[`symmetric_channels`](@ref) computes this basis exactly, for any irreps of any algebra:
+
+```@example rc
+symmetric_channels(a, a, a)                  # columns: d and f, in terms of the channels of threej
+```
+
+`contract_diagram` accepts these symmetries as channels, or uses the adapted basis everywhere with
+`channels = :symmetric`.  Structure constants ``f^{abc}`` are the antisymmetric channel of three
+adjoints of any simple algebra, and ``d^{abc}`` the symmetric channel for ``\mathfrak{su}(n)``:
+
+```@example rc
+contract_diagram([v => :antisymmetric for v in tetrahedron],
+                 Dict(i => adjoint_irrep(E_series(6)) for i in 1:6); T = Rational{BigInt})
+```
+
+Vertices are normalized to 1, so this is ``ffff / (h^∨ \dim \mathfrak{g})^2 = 1/(2 \dim \mathfrak{g})``.
+In this basis the diagrams of f's and d's are single entries, with no sum over channels, and
+entries that vanish by symmetry are exactly zero.  The overall sign of each channel is a convention.
+F- and R-symbols and fusion tensors keep the channels described under *Conventions*.
+
+### Cost
+
+The cost grows with the number of legs that are open at the same time.  Kiwi orders the vertices
+to keep this small.  Exact arithmetic is slower than `Float64` mostly through the modules
+of the intermediate irreps.
+
 ## TensorKit
 
-After `using TensorKitSectors` (or TensorKit), `tensorkit_sector(g)` is a sector type
-whose topological data are Kiwi's, so tensors with the symmetry of any compact
-simple Lie group can be used in TensorKit:
+[TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) contracts tensors with a symmetry, using
+only N-, F- and R-symbols.  Kiwi supplies these for any compact simple Lie algebra, u(1) factors
+and products, together with constructors for the invariant tensors themselves.  This covers
+what the evaluator of the previous section does not: diagrams with open legs, vertices that are
+arbitrary invariant tensors, and tensors that are not built from single invariants.  The functions
+below become available after `using TensorKit`.
+
+Both packages export the names `Irrep`, `SU`, `U1Irrep`, `Rep`, `⊗`, `⊠`, `⊕`, `×` and a few
+others.  Say which ones you want:
 
 ```julia
-using Kiwi, TensorKitSectors
-I = tensorkit_sector(Kiwi.SU(3))
-s = tensorkit_sector(Irrep(Kiwi.SU(3), 1, 1))
+using Kiwi, TensorKit
+using Kiwi: Irrep, SU
+using TensorKit: ⊗, ⊠        # these also work on Kiwi's irreps
+```
+
+### Invariant tensors
+
+These return TensorKit `TensorMap`s, for use with `@tensor`:
+
+| function | tensor | as an array |
+|---|---|---|
+| [`fusion_vertex`](@ref)`(a, b, c, μ)` | ``V_a ⊗ V_b ← V_c`` | `fusion_tensor(a, b, c)[:, :, :, μ]` |
+| [`invariant_vertex`](@ref)`(a, b, c, μ)` | ``V_a ⊗ V_b ⊗ V_c ← 1`` | `threej(a, b, c)[:, :, :, μ]` |
+| [`cup_tensor`](@ref)`(a)` | ``V_a ⊗ V_{\bar a} ← 1`` | `twoj(a)` |
+| [`generator_tensor`](@ref)`(r)` | ``V_r ← V_{adj} ⊗ V_r`` | the generators ``T^a`` |
+| [`f_tensor`](@ref)`(g)`, [`d_tensor`](@ref)`(g)` | ``V_{adj} ← V_{adj} ⊗ V_{adj}`` | ``i f^{abc}``, ``d^{abc}`` |
+
+The generators are normalized as usual, ``T^a T^a = C_2`` and ``\operatorname{tr} T^a T^b = I_2 δ^{ab}``,
+in Kiwi's weight basis of the adjoint:
+
+```julia
+t, f = generator_tensor(Irrep(SU(3), 1, 0)), f_tensor(SU(3))
+@tensor t[w; a u] * t[u; b v] * conj(f[c; a b]) * conj(t[w; c v])      # 6 = h^∨ I₂ dim(adj)/2
+```
+
+TensorKit distinguishes the dual space ``V_a'`` from ``V_{\bar a}``.  To contract a leg in ``a`` with a
+leg in ``\bar a``, insert the cup: `s[… i …] * conj(cup_tensor(a)[i j]) * t[… j …]`.
+`contract_diagram` does this by itself.
+
+### Open legs and general vertices
+
+With TensorKit loaded, [`contract_diagram`](@ref) also accepts edges that appear once, which are the
+open legs of the resulting `TensorMap`, combinations of multiplicity channels, and arbitrary invariant
+tensors as vertices, passed as `labels => tensor`:
+
+```julia
+q, qb, o = Irrep(SU(3), 1, 0), Irrep(SU(3), 0, 1), Irrep(SU(3), 1, 1)
+contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b = qb))   # self-energy
+```
+
+### Scalar types and limits
+
+* Every function takes `T = BigFloat`, which must be the same for all tensors of a contraction:
+  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  `@tensor` contractions
+  work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or more legs on one side
+  to plain arrays.
+* Kiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
+  the first `BigFloat` computation, not in between.
+* TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are only
+  available for closed diagrams, through Kiwi's own evaluator.
+* The first contraction for a given algebra takes tens of seconds to compile.
+* In your own `@tensor` expressions the contraction order matters: avoid outer products and keep
+  few legs open.  `contract_diagram` chooses a good order.
+
+### Sectors
+
+[`tensorkit_sector`](@ref) and [`tensorkit_space`](@ref) give the sector type, sectors and spaces
+underneath, for tensors that are not built from single invariants:
+
+```julia
+tensorkit_sector(ProductAlgebra(SU(3), U1(:Y)))        # a ProductSector type
+s = tensorkit_sector(Irrep(SU(3), 1, 1))
 Fsymbol(s, s, s, s, s, s)
 ```
 
-Kiwi's sectors pass TensorKitSectors' own test suite: pentagon, hexagon, triangle,
-unitarity, and the fusion-tensor/F-symbol consistency of the A, B and
+These sectors only need TensorKitSectors, and pass its test suite: pentagon, hexagon,
+triangle, unitarity, and the fusion-tensor/F-symbol consistency of the A, B and
 Frobenius–Schur data.
 
 ## Performance and accuracy

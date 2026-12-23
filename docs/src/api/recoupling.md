@@ -30,10 +30,30 @@ threej
 SqrtRational
 ```
 
-## TensorKit and caches
+## 9j symbols and diagrams
 
 ```@docs
+ninej
+contract_diagram
+symmetric_channels
+```
+
+## Invariant tensors (TensorKit)
+
+```@docs
+fusion_vertex
+invariant_vertex
+cup_tensor
+generator_tensor
+f_tensor
+d_tensor
+tensorkit_space
 tensorkit_sector
+```
+
+## Caches
+
+```@docs
 clear_recoupling_cache!
 enable_disk_cache!
 disable_disk_cache!

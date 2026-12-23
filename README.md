@@ -110,9 +110,22 @@ fsymbol(j(1), j(1), j(2), j(2), j(0), j(1); T = Rational{BigInt})   # exactly -�
 ```
 
 Symbols are also available in a rational gauge (`normalized = false`), over
-`Rational{BigInt}` or a prime field.  With TensorKitSectors loaded,
-`tensorkit_sector(g)` turns the irreps of `g` into a TensorKit sector.  F- and
-R-symbols can be cached on disk across sessions (`enable_disk_cache!()`).
+`Rational{BigInt}` or a prime field.  F- and R-symbols can be cached on disk across
+sessions (`enable_disk_cache!()`).
+
+9j symbols and arbitrary closed networks of invariant tensors can be evaluated too, exactly if
+you like:
+
+```julia
+ninej(a, a, a, a, a, a, a, a, a)                # {8 8 8; 8 8 8; 8 8 8}, one index per multiplicity
+contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => a for i in 1:6);
+                 T = Rational{BigInt})          # tetrahedron of octets: 11/140, -√(9/3920), …
+symmetric_channels(a, a, a)                     # channels by permutation symmetry: dᵃᵇᶜ and fᵃᵇᶜ
+```
+
+With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, `f_tensor`,
+`generator_tensor`, `fusion_vertex` and others give Kiwi's invariants as symmetric tensors for
+use with `@tensor`, including contractions with open legs.
 
 ### Spinor-type products over weights
 
