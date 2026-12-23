@@ -50,11 +50,11 @@ export intertwiner, fusion_tensor
 export enable_disk_cache!, disable_disk_cache!, clear_disk_cache!, disk_cache_info
 export nsymbol, fsymbol, rsymbol, asymbol, bsymbol, onej, twoj, threej, SqrtRational
 
-# Invariant tensors and contractions (methods in the TensorKit extensions)
+# Diagrams, and invariant tensors (methods in the TensorKit extensions)
+export ninej, contract_diagram
 export tensorkit_sector, tensorkit_space
 export fusion_vertex, invariant_vertex, cup_tensor
 export generator_tensor, f_tensor, d_tensor
-export ninej, contract_diagram
 
 # Include source files
 include("lie_algebras.jl")
@@ -81,6 +81,7 @@ include("recoupling/gelfand_tsetlin.jl")
 include("recoupling/intertwiners.jl")
 include("recoupling/disk_cache.jl")
 include("recoupling/symbols.jl")
+include("recoupling/diagrams.jl")
 include("recoupling/tensorkit.jl")
 include("recoupling/precompile.jl")
 

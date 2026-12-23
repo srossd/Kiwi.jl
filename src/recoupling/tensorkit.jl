@@ -111,59 +111,6 @@ The symmetric invariant `dᵃᵇᶜ` of su(n), n ≥ 3, as a map `V_adj ← V_ad
 """
 function d_tensor end
 
-"""
-    ninej(j₁, j₂, j₁₂, j₃, j₄, j₃₄, j₁₃, j₂₄, J; T = Float64) -> Array{T, 6}
-
-The 9j recoupling coefficient
-
-    ⟨((j₁ j₂)j₁₂ (j₃ j₄)j₃₄) J | ((j₁ j₃)j₁₃ (j₂ j₄)j₂₄) J⟩ ,
-
-read along the rows of the 9j symbol `{j₁ j₂ j₁₂; j₃ j₄ j₃₄; j₁₃ j₂₄ J}`.  Its six indices
-are the multiplicity labels of the three rows, `(j₁ j₂ → j₁₂)`, `(j₃ j₄ → j₃₄)`,
-`(j₁₂ j₃₄ → J)`, then of the three columns, `(j₁ j₃ → j₁₃)`, `(j₂ j₄ → j₂₄)`,
-`(j₁₃ j₂₄ → J)`.  Like [`fsymbol`](@ref) it is a unitary matrix, from the row labels
-`(j₁₂, j₃₄, μ…)` to the column labels `(j₁₃, j₂₄, ν…)`.  It is related to Wigner's
-symbol for su(2) by
-
-    ninej = √((2j₁₂+1)(2j₃₄+1)(2j₁₃+1)(2j₂₄+1)) · {9j}.
-
-The arguments are irreps of a simple algebra, or of a product algebra.  Needs TensorKit.
-"""
-function ninej end
-
-"""
-    contract_diagram(vertices, irreps; open = nothing, T = Float64)
-
-Contract a network of invariant tensors.  Needs TensorKit.
-
-* `irreps` maps each edge label to its irrep (a `Dict`, a `NamedTuple` or a vector of pairs).
-* `vertices` is a vector with one entry per vertex:
-    - `(:a, :b, :c)`, the invariant [`invariant_vertex`](@ref) of its three legs, for every
-      multiplicity label;
-    - `(:a, :b, :c) => μ`, one channel (an integer) or a combination of channels (a vector);
-    - `(:a, :b, …) => t`, any invariant tensor `t` in `V_a ⊗ V_b ⊗ … ← 1`, with any number
-      of legs.
-
-An edge label that appears twice is contracted.  Its first appearance (in the order of
-`vertices`) is a leg in the irrep `irreps[label]`, its second a leg in the conjugate irrep, and
-they are joined with [`cup_tensor`](@ref) of the first.  For a pseudoreal irrep, or a
-self-conjugate one written as conjugate, exchanging the two ends can change the sign.
-A label that appears once is an open leg; `open` lists these labels in the order wanted for the
-result (default: order of appearance).
-
-A closed diagram gives a number and an open one a TensorMap `V_open₁ ⊗ … ← 1`.  If some
-vertices have no `μ` or tensor, the result is an array of these, with one index per such vertex, in order.
-
-The contraction order is optimized automatically.
-
-```julia
-o = Irrep(SU(3), 1, 1)
-# tetrahedron: size (2, 2, 2, 2), one multiplicity index per vertex
-contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6))
-```
-"""
-function contract_diagram end
-
 # ---------------------------------------------------------------------------
 # The Lie algebra action in the multiplicity basis of adj ⊗ r → r
 # ---------------------------------------------------------------------------

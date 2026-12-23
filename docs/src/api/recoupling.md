@@ -30,11 +30,16 @@ threej
 SqrtRational
 ```
 
-## Invariant tensors and diagrams (TensorKit)
+## 9j symbols and diagrams
 
 ```@docs
 ninej
 contract_diagram
+```
+
+## Invariant tensors (TensorKit)
+
+```@docs
 fusion_vertex
 invariant_vertex
 cup_tensor

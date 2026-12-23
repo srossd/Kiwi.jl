@@ -4,23 +4,15 @@ module InvariantTensorTests
 
 using Test, LinearAlgebra
 import Kiwi
-using Kiwi: Irrep, SU, Sp, G_series, U1, ProductAlgebra, ProductIrrep, adjoint_irrep, conjugate,
+using Kiwi: Irrep, SU, Sp, G_series, U1, ProductAlgebra, adjoint_irrep, conjugate,
             dimension, quadratic_casimir, dynkin_index, dual_coxeter_number, nsymbol, onej, twoj,
-            threej, fsymbol, generators, fusion_tensor, tensorkit_space, tensorkit_sector,
+            threej, generators, fusion_tensor, tensorkit_space, tensorkit_sector,
             fusion_vertex, invariant_vertex, cup_tensor, generator_tensor, f_tensor, d_tensor,
             ninej, contract_diagram
 using TensorKit
 
 arr(t) = convert(Array, t)
 r2(j) = Irrep(SU(2), [Int(2j)])
-
-function ninej_dense(a, b, e, c, d, f, g, h, J)
-    t1, t2, t3, t4, t5, t6 = (fusion_tensor(x...) for x in
-        ((a, b, e), (c, d, f), (e, f, J), (a, c, g), (b, d, h), (g, h, J)))
-    @tensor x[m1 m2 m3 n1 n2 n3] := ((t1[a b e m1] * t3[e f J m3]) * (t4[a c g n1] * t6[g h J n3])) *
-                                    (t2[c d f m2] * t5[b d h n2])
-    return x ./ dimension(J)
-end
 
 const o = Irrep(SU(3), 1, 1)
 const q = Irrep(SU(3), 1, 0)
@@ -91,52 +83,28 @@ const qb = Irrep(SU(3), 0, 1)
         @test_throws ArgumentError d_tensor(G_series(2))
     end
 
-    @testset "9j symbols" begin
-        # su(2) against dense contraction; {1 1 1; 1 1 1; 1 1 0} is ±{6j}/3 with |6j| = 1/6
-        J = 0:(1 // 2):1
-        tri(a, b, c) = abs(a - b) <= c <= a + b && isinteger(a + b + c)
-        for a in J, b in J, e in J, c in J, d in J, f in J, g in J, h in J, k in J
-            tri(a, b, e) && tri(c, d, f) && tri(e, f, k) && tri(a, c, g) && tri(b, d, h) && tri(g, h, k) || continue
-            js = r2.((a, b, e, c, d, f, g, h, k))
-            isapprox(ninej(js...), ninej_dense(js...); atol = 1e-12) || @test js === nothing
-        end
-        @test abs(only(ninej(r2.((1, 1, 1, 1, 1, 1, 1, 1, 0))...))) ≈ 9 / 18
-        for js in (ntuple(_ -> o, 9), (q, qb, o, qb, q, o, o, o, o), (q, q, qb, o, qb, qb, q, o, o))
-            x = ninej(js...)
-            y = ninej_dense(js...)
+    @testset "TensorKit against recoupling" begin
+        # the two methods of contract_diagram share no code beyond the symbols
+        h = r2(1 // 2)
+        G = ProductAlgebra(SU(2), U1(:Y))
+        K33 = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (1, 4, 7), (2, 5, 8), (3, 6, 9)]
+        tet = [(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)]
+        for (vs, irr) in (
+                (K33, Dict(1 => q, 2 => qb, 3 => o, 4 => qb, 5 => q, 6 => o, 7 => o, 8 => o, 9 => o)),
+                (tet, Dict(1 => o, 2 => o, 3 => o, 4 => q, 5 => qb, 6 => q)),
+                (tet, Dict(1 => r2(1), 2 => h, 3 => h, 4 => r2(1), 5 => h, 6 => h)),
+                (tet, Dict(1 => G([2], 0), 2 => G([1], 1 // 6), 3 => G([1], -1 // 6),
+                           4 => G([2], 0), 5 => G([1], -1 // 6), 6 => G([1], 1 // 6))))
+            x = contract_diagram(vs, irr; method = :tensorkit)
+            y = contract_diagram(vs, irr; method = :recoupling)
             @test size(x) == size(y) && isapprox(x, y; atol = 1e-12)
         end
-        # unitarity over all intermediate irreps
-        es = [Irrep(SU(3), l) for l in keys(Kiwi._fusion_rules(o, o))]
-        s = zeros(2, 2)
-        for g in es, h in es
-            x = ninej(o, o, o, o, o, o, g, h, o)
-            isempty(x) || (X = reshape(x[1, 1, :, :, :, :], 2, :); s += X * X')
-        end
-        @test s ≈ I
-        @test size(ninej(q, q, o, q, q, o, o, o, o)) == (0, 0, 2, 0, 0, 2)
-        # j₄ = 0 reduces to an F-symbol up to phases
-        z = r2(0)
-        x = ninej(r2(1), r2(1), r2(1), r2(1), z, r2(1), r2(1), r2(1), r2(1))
-        @test abs(only(x)) ≈ abs(only(fsymbol(r2(1), r2(1), r2(1), r2(1), r2(1), r2(1))))
-    end
-
-    @testset "Product algebras" begin
-        G = ProductAlgebra(SU(3), SU(2), U1(:Y))
-        Q, D = G([1, 0], [1], 1 // 6), G([0, 0], [1], 1 // 2)
-        U = G([1, 0], [0], 2 // 3)
-        x = only(ninej(Q, conjugate(Q), G([1, 1], [2], 0), conjugate(Q), Q, G([1, 1], [2], 0),
-                       G([1, 1], [0], 0), G([1, 1], [0], 0), G([1, 1], [0], 0))[1, 1, 1, 1, 1, 1])
-        y = ninej(q, qb, o, qb, q, o, o, o, o)[1] * ninej(r2.((1 // 2, 1 // 2, 1, 1 // 2, 1 // 2, 1, 0, 0, 0))...)[1]
-        @test x ≈ y
-        # the Yukawa invariant is normalized
-        yuk = contract_diagram([(:u, :q, :d), (:u, :q, :d)], (u = U, q = conjugate(Q), d = conjugate(D)))
-        @test abs(only(yuk)) ≈ 1
+        @test_throws ArgumentError contract_diagram(tet, Dict(i => o for i in 1:6); method = :tensorkit, T = Rational{BigInt})
     end
 
     @testset "Diagrams" begin
         # Θ graph: the invariants are orthonormal, up to the phase of the conjugate vertex
-        θ = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(i => o for i in 1:3))
+        θ = contract_diagram([(1, 2, 3), (1, 2, 3)], Dict(i => o for i in 1:3); method = :tensorkit)
         @test θ * θ' ≈ I
         # every joining is Z_a: tetrahedron of octets against dense arrays
         Θ, Z = threej(o, o, o), twoj(o)
@@ -144,14 +112,14 @@ const qb = Irrep(SU(3), 0, 1)
         @tensor Θ2[a, b, c, m] := Θ1[a, i, c, m] * Z[b, i]
         @tensor Θ3[a, b, c, m] := Θ2[a, b, i, m] * Z[c, i]
         @tensor tet[k, l, m, n] := (Θ[a, b, c, k] * Θ1[a, e, f, l]) * (Θ2[b, f, d, m]) * Θ3[c, d, e, n]
-        x = contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6))
+        x = contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6); method = :tensorkit)
         @test size(x) == (2, 2, 2, 2) && isapprox(x, tet; atol = 1e-12)
         # 3's and 3̄'s, and pseudoreal irreps, where the ends of an edge matter
         for (a, b, c) in ((q, qb, o), (r2(1 // 2), r2(1 // 2), r2(1)), (r2(1 // 2), r2(1), r2(3 // 2)))
             T1, T2 = threej(a, b, c), threej(conjugate(a), conjugate(b), conjugate(c))
             Za, Zb, Zc = twoj(a), twoj(b), twoj(c)
             @tensor v[m, n] := T1[i, j, k, m] * Za[i, x] * Zb[j, y] * Zc[k, z] * T2[x, y, z, n]
-            @test contract_diagram([(:a, :b, :c), (:a, :b, :c)], (; a, b, c)) ≈ v
+            @test contract_diagram([(:a, :b, :c), (:a, :b, :c)], (; a, b, c); method = :tensorkit) ≈ v
         end
         # open legs: the self energy is proportional to the cup
         se = contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b = qb); open = [:y, :x])
@@ -178,8 +146,9 @@ const qb = Irrep(SU(3), 0, 1)
         @test Float64(x) ≈ only(ninej(j...))
         t = generator_tensor(o; T = BigFloat)
         @test norm(t * t' - 3 * id(BigFloat, tensorkit_space(o; T = BigFloat))) < 1e-60
-        y = contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6); T = BigFloat)
-        @test y isa Array{BigFloat, 4}
+        y = contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6); T = BigFloat, method = :tensorkit)
+        z = contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6); T = Rational{BigInt})
+        @test y isa Array{BigFloat, 4} && maximum(abs, y - BigFloat.(z)) < 1e-60
     end
 end
 

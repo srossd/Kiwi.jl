@@ -417,8 +417,10 @@ end
 """
     SqrtRational
 
-An exact real number `s · √q` with `s ∈ {−1, 0, 1}` and `q ≥ 0` rational, the form
-taken by multiplicity-free recoupling coefficients in exact arithmetic.
+An exact real number `s · √q` with `s ∈ {−1, 0, 1}` and `q ≥ 0` rational, the form taken by
+recoupling coefficients and closed diagrams in exact arithmetic.  The fields are `sign` and
+`square`.  Products, quotients and integer powers are exact; sums in general are not of this
+form, so convert to a float first.  Perfect squares print as rationals.
 """
 struct SqrtRational <: Real
     sign::Int
@@ -436,10 +438,37 @@ Base.Float64(x::SqrtRational) = float(x)
 Base.BigFloat(x::SqrtRational) = x.sign * sqrt(BigFloat(x.square))
 Base.convert(::Type{Float64}, x::SqrtRational) = float(x)
 Base.:(==)(x::SqrtRational, y::SqrtRational) = x.sign == y.sign && x.square == y.square
+Base.:(==)(x::SqrtRational, y::Union{Integer, Rational}) = x == SqrtRational(y)
+Base.:(==)(x::Union{Integer, Rational}, y::SqrtRational) = SqrtRational(x) == y
 Base.isapprox(x::SqrtRational, y::Real; kw...) = isapprox(float(x), y; kw...)
 Base.isapprox(y::Real, x::SqrtRational; kw...) = isapprox(float(x), y; kw...)
 Base.:-(x::SqrtRational) = SqrtRational(-x.sign, x.square)
+SqrtRational(x::SqrtRational) = x
+SqrtRational(x::Union{Integer, Rational}) = SqrtRational(sign(x), Rational{BigInt}(x)^2)
+Base.one(::Type{SqrtRational}) = SqrtRational(1, 1 // 1)
+Base.iszero(x::SqrtRational) = x.sign == 0
+Base.sign(x::SqrtRational) = x.sign
+Base.abs(x::SqrtRational) = SqrtRational(abs(x.sign), x.square)
+function Base.hash(x::SqrtRational, h::UInt)
+    q = _rational_or_nothing(x)                  # numbers equal to a rational hash like it
+    return q === nothing ? hash(x.sign, hash(x.square, hash(:SqrtRational, h))) : hash(q, h)
+end
+function _rational_or_nothing(x::SqrtRational)
+    n, d = numerator(x.square), denominator(x.square)
+    rn, rd = isqrt(n), isqrt(d)
+    return rn^2 == n && rd^2 == d ? x.sign * rn // rd : nothing
+end
+Base.:*(x::SqrtRational, y::SqrtRational) = SqrtRational(x.sign * y.sign, x.square * y.square)
+Base.inv(x::SqrtRational) = x.sign == 0 ? throw(DivideError()) : SqrtRational(x.sign, inv(x.square))
+Base.:/(x::SqrtRational, y::SqrtRational) = x * inv(y)
+for op in (:*, :/)
+    @eval Base.$op(x::SqrtRational, y::Union{Integer, Rational}) = $op(x, SqrtRational(y))
+    @eval Base.$op(x::Union{Integer, Rational}, y::SqrtRational) = $op(SqrtRational(x), y)
+end
+Base.:^(x::SqrtRational, n::Integer) =
+    n < 0 ? inv(x)^(-n) : SqrtRational(isodd(n) ? x.sign : abs(x.sign)^n, x.square^n)
 function Base.show(io::IO, x::SqrtRational)
-    x.sign == 0 && return print(io, "0")
+    q = _rational_or_nothing(x)
+    q === nothing || return print(io, isinteger(q) ? numerator(q) : "$(numerator(q))/$(denominator(q))")
     print(io, x.sign < 0 ? "-" : "", "√(", numerator(x.square), "/", denominator(x.square), ")")
 end

@@ -113,16 +113,18 @@ Symbols are also available in a rational gauge (`normalized = false`), over
 `Rational{BigInt}` or a prime field.  F- and R-symbols can be cached on disk across
 sessions (`enable_disk_cache!()`).
 
-With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, Kiwi also contracts
-arbitrary networks of invariant tensors, including 9j symbols:
+9j symbols and arbitrary closed networks of invariant tensors can be evaluated too, exactly if
+you like:
 
 ```julia
-using TensorKit
 ninej(a, a, a, a, a, a, a, a, a)                # {8 8 8; 8 8 8; 8 8 8}, one index per multiplicity
-contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)],
-                 Dict(i => a for i in 1:6))     # tetrahedron of octets
-f = f_tensor(a.algebra); t = generator_tensor(a) # structure constants, generators: use with @tensor
+contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => a for i in 1:6);
+                 T = Rational{BigInt})          # tetrahedron of octets: 11/140, -√(9/3920), …
 ```
+
+With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, `f_tensor`,
+`generator_tensor`, `fusion_vertex` and others give Kiwi's invariants as symmetric tensors for
+use with `@tensor`, including contractions with open legs.
 
 ### Spinor-type products over weights
 

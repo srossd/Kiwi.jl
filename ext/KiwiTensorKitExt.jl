@@ -7,7 +7,6 @@ module KiwiTensorKitExt
 import Kiwi
 using Kiwi: AbstractIrrep, LieAlgebra, tensorkit_sector, tensorkit_space, conjugate,
             fusion_vertex, invariant_vertex, cup_tensor, generator_tensor, d_tensor
-using LinearAlgebra: dot
 using TensorKit
 using TensorKit: TensorOperations, Nsymbol, GenericFusion, FusionStyle, frobenius_schur_phase, unit
 using TensorKit.TensorOperations: ncon
@@ -112,33 +111,6 @@ function Kiwi.d_tensor(g::LieAlgebra; T::Type = Float64)
 end
 
 # ---------------------------------------------------------------------------
-# 9j symbol
-# ---------------------------------------------------------------------------
-
-function Kiwi.ninej(a::AbstractIrrep, b::AbstractIrrep, e::AbstractIrrep,
-                    c::AbstractIrrep, d::AbstractIrrep, f::AbstractIrrep,
-                    g::AbstractIrrep, h::AbstractIrrep, J::AbstractIrrep; T::Type = Float64)
-    _same_algebra(a, b, c, d, e, f, g, h, J)
-    triples = ((a, b, e), (c, d, f), (e, f, J), (a, c, g), (b, d, h), (g, h, J))
-    N = map(t -> _nsymbol(t...), triples)
-    any(iszero, N) && return zeros(T, N)
-    t1, t2, t3, t4, t5, t6 = map(t -> [fusion_vertex(t..., μ; T) for μ in 1:_nsymbol(t...)], triples)
-    # Four legs at most are open at any stage, and the multiplicity labels are looped over
-    # rather than carried as extra legs, which keeps the tensors (and compilation) small.
-    p = [_couple(x, y) for x in t1, y in t3]                  # ((a b)e f) J
-    q = [_couple(x, y) for x in t4, y in t6]                  # ((a c)g h) J
-    w = [_overlap_aJ(x, y) for x in p, y in q]
-    r = [_exchange(x, y) for x in t2, y in t5]
-    x = [dot(w[m1, m3, n1, n3], r[m2, n2])
-         for m1 in 1:N[1], m2 in 1:N[2], m3 in 1:N[3], n1 in 1:N[4], n2 in 1:N[5], n3 in 1:N[6]]
-    return x ./ T(Kiwi.dimension(J))
-end
-
-_couple(x, y) = @tensor p[a b f; J] := x[a b; e] * y[e f; J]
-_overlap_aJ(p, q) = @tensor w[c h; b f] := conj(p[a b f; J]) * q[a c h; J]
-_exchange(x, y) = @tensor r[c h; b f] := x[c d; f] * conj(y[b d; h])
-
-# ---------------------------------------------------------------------------
 # General diagrams
 # ---------------------------------------------------------------------------
 
@@ -157,25 +129,8 @@ function _contraction_order(network, cost)
     return order
 end
 
-_vertex_entry(v::Pair) = (collect(Any, first(v)), last(v))
-_vertex_entry(v) = (collect(Any, v), nothing)
-
-function Kiwi.contract_diagram(vertices, irreps; open = nothing, T::Type = Float64)
-    entries = map(_vertex_entry, collect(vertices))
-    isempty(entries) && throw(ArgumentError("a diagram needs at least one vertex"))
-    rep = Dict{Any, AbstractIrrep}(k => r for (k, r) in pairs(irreps isa AbstractVector ? Dict(irreps) : irreps))
-
-    seen = Any[]                                          # labels in order of appearance
-    for (labels, _) in entries, x in labels
-        haskey(rep, x) || throw(ArgumentError("no irrep given for the edge $(repr(x))"))
-        push!(seen, x)
-    end
-    _same_algebra((rep[x] for x in seen)...)
-    edges = unique(seen)
-    times = Dict(x => count(isequal(x), seen) for x in edges)
-    for x in edges
-        times[x] <= 2 || throw(ArgumentError("the edge $(repr(x)) appears $(times[x]) times"))
-    end
+# `entries`, `rep`, `edges` and `times` as returned by Kiwi._parse_diagram
+function Kiwi._contract_with_tensorkit(entries, rep, edges, times; open, T::Type)
     outer = filter(x -> times[x] == 1, edges)
     legs = open === nothing ? outer : collect(Any, open)
     (issetequal(legs, outer) && allunique(legs)) ||

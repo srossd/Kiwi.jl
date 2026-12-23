@@ -167,13 +167,49 @@ P = Kiwi.Fp{2305843009213693951}                    # 2⁶¹ − 1
 fsymbol(a, a, a, a, a, a; T = P, normalized = false).F[1, 1, 1, 1]
 ```
 
+## 9j symbols and diagrams
+
+Any closed network of invariant tensors can be evaluated by recoupling: Kiwi expands it in fusion
+trees and only uses the symbols above.  [`ninej`](@ref) returns the unitary 9j recoupling
+coefficient, with one index per vertex for the multiplicity labels:
+
+```@example rc
+ninej(q, qb, a, qb, q, a, a, a, a; T = Rational{BigInt})[:, 1, 1, 1, 1, :]
+```
+
+For ``\mathfrak{su}(2)`` it equals
+``\sqrt{(2j_{12}+1)(2j_{34}+1)(2j_{13}+1)(2j_{24}+1)}`` times Wigner's 9j symbol.
+
+[`contract_diagram`](@ref) evaluates any network.  List the vertices by their edge labels, and give
+the irrep of each edge.  A tetrahedron of octets, with one multiplicity index per vertex:
+
+```@example rc
+tetrahedron = [(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)]
+contract_diagram(tetrahedron, Dict(i => a for i in 1:6); T = Rational{BigInt})[:, :, 1, 1]
+```
+
+An edge carries its irrep at the end listed first and the conjugate irrep at the other.
+The vertices are the normalized 3j symbols [`threej`](@ref), and the edges are joined with the 2j
+symbols [`twoj`](@ref).
+
+Every entry is ``±\sqrt{q}`` with ``q`` rational, for any algebra and any multiplicity, and
+`T = Rational{BigInt}` returns it exactly.  In the rational gauge the whole computation is
+rational; the square roots come only from normalizing the vertices and the edges.  With
+`normalized = false` the result is `(value, scale2)`, for `value · √scale2` entry by entry, also over
+a prime field.  Sums over multiplicity labels in general mix different square roots.
+
+The cost grows with the number of legs that are open at the same time.  Kiwi orders the vertices
+to keep this small.  Exact arithmetic is slower than `Float64` mostly through the modules
+of the intermediate irreps.
+
 ## TensorKit
 
 [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) contracts tensors with a symmetry, using
 only N-, F- and R-symbols.  Kiwi supplies these for any compact simple Lie algebra, u(1) factors
-and products, together with constructors for the invariant tensors themselves.  Any
-contraction of group invariants can then be computed: 9j and higher symbols, colour factors, or
-diagrams with open legs.  The functions below become available after `using TensorKit`.
+and products, together with constructors for the invariant tensors themselves.  This covers
+what the evaluator of the previous section does not: diagrams with open legs, vertices that are
+arbitrary invariant tensors, and tensors that are not built from single invariants.  The functions
+below become available after `using TensorKit`.
 
 Both packages export the names `Irrep`, `SU`, `U1Irrep`, `Rep`, `⊗`, `⊠`, `⊕`, `×` and a few
 others.  Say which ones you want:
@@ -183,34 +219,6 @@ using Kiwi, TensorKit
 using Kiwi: Irrep, SU
 using TensorKit: ⊗, ⊠        # these also work on Kiwi's irreps
 ```
-
-### 9j symbols and general diagrams
-
-[`ninej`](@ref) returns the unitary 9j recoupling coefficient, with one index per vertex for the
-multiplicity labels:
-
-```julia
-o = Irrep(SU(3), 1, 1)
-size(ninej(o, o, o, o, o, o, o, o, o))       # (2, 2, 2, 2, 2, 2)
-```
-
-For ``\mathfrak{su}(2)`` it equals
-``\sqrt{(2j_{12}+1)(2j_{34}+1)(2j_{13}+1)(2j_{24}+1)}`` times Wigner's 9j symbol.
-
-[`contract_diagram`](@ref) evaluates any network of invariants.  List the vertices by their
-edge labels, and give the irrep of each edge:
-
-```julia
-# tetrahedron, one multiplicity index per vertex
-contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6))
-
-# self-energy: edges that appear once are open legs, `=> μ` picks a multiplicity channel
-q, qb = Irrep(SU(3), 1, 0), Irrep(SU(3), 0, 1)
-contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b = qb))
-```
-
-An edge carries its irrep at the end listed first and the conjugate irrep at the other.
-Vertices are normalized 3j symbols, or any invariant tensor passed as `labels => tensor`.
 
 ### Invariant tensors
 
@@ -228,7 +236,7 @@ The generators are normalized as usual, ``T^a T^a = C_2`` and ``\operatorname{tr
 in Kiwi's weight basis of the adjoint:
 
 ```julia
-t, f = generator_tensor(q), f_tensor(SU(3))
+t, f = generator_tensor(Irrep(SU(3), 1, 0)), f_tensor(SU(3))
 @tensor t[w; a u] * t[u; b v] * conj(f[c; a b]) * conj(t[w; c v])      # 6 = h^∨ I₂ dim(adj)/2
 ```
 
@@ -236,18 +244,29 @@ TensorKit distinguishes the dual space ``V_a'`` from ``V_{\bar a}``.  To contrac
 leg in ``\bar a``, insert the cup: `s[… i …] * conj(cup_tensor(a)[i j]) * t[… j …]`.
 `contract_diagram` does this by itself.
 
+### Open legs and general vertices
+
+With TensorKit loaded, [`contract_diagram`](@ref) also accepts edges that appear once, which are the
+open legs of the resulting `TensorMap`, combinations of multiplicity channels, and arbitrary invariant
+tensors as vertices, passed as `labels => tensor`:
+
+```julia
+q, qb, o = Irrep(SU(3), 1, 0), Irrep(SU(3), 0, 1), Irrep(SU(3), 1, 1)
+contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b = qb))   # self-energy
+```
+
 ### Scalar types and limits
 
 * Every function takes `T = BigFloat`, which must be the same for all tensors of a contraction:
-  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  Closed diagrams and
-  `@tensor` contractions work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or
+  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  `@tensor` contractions work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or
   more legs on one side to plain arrays.
 * Kiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
   the first `BigFloat` computation, not in between.
-* TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are not supported.
+* TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are only
+  available for closed diagrams, through Kiwi's own evaluator.
 * The first contraction for a given algebra takes tens of seconds to compile.
 * In your own `@tensor` expressions the contraction order matters: avoid outer products and keep
-  few legs open.  `ninej` and `contract_diagram` choose a good order.
+  few legs open.  `contract_diagram` chooses a good order.
 
 ### Sectors
 
