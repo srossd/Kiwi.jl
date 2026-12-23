@@ -23,10 +23,9 @@ function _swap23(a::Irrep, b::Irrep, c::Irrep)
 end
 _vertex_norms(a::Irrep, b::Irrep, c::Irrep) = intertwiner(a, b, conjugate(c); T = _QQ).norms2
 
-_u1_channels(a, b, c) = Int(iszero(a.charge + b.charge + c.charge))
-_swap12(a::U1Irrep, b::U1Irrep, c::U1Irrep) = (N = _u1_channels(a, b, c); ones(_QQ, N, N))
+_vertex_norms(a::U1Irrep, b::U1Irrep, c::U1Irrep) = ones(_QQ, Int(iszero(a.charge + b.charge + c.charge)))
+_swap12(a::U1Irrep, b::U1Irrep, c::U1Irrep) = diagm(_vertex_norms(a, b, c))
 _swap23(a::U1Irrep, b::U1Irrep, c::U1Irrep) = _swap12(a, b, c)
-_vertex_norms(a::U1Irrep, b::U1Irrep, c::U1Irrep) = ones(_QQ, _u1_channels(a, b, c))
 
 for f in (:_swap12, :_swap23, :_vertex_norms)
     @eval $f(a::ProductIrrep, b::ProductIrrep, c::ProductIrrep) =
@@ -46,13 +45,14 @@ function _orthogonal_rows(X::AbstractMatrix{_QQ}, n::Vector{_QQ})
     return rows
 end
 
+_equal_legs(a, b, c) = 4 - length(unique((a, b, c)))
+
 # (types, W, norms, n): channel i is Σ_μ W[i, μ] · (raw channel μ), with squared norm norms[i];
 # n are the squared norms of the raw channels.
 function _adapted_channels(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep)
     return _memo((:adapted_channels, a, b, c)) do
         n = _vertex_norms(a, b, c)
         N = length(n)
-        one_ = _QQ[i == j for i in 1:N, j in 1:N]
         types = Union{Nothing, Partition}[]
         rows = Vector{_QQ}[]
         add!(λ, vs) = for v in vs
@@ -62,22 +62,22 @@ function _adapted_channels(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep)
             s, t = _swap12(a, b, c), _swap23(a, b, c)
             three = s * t + t * s                     # the two cyclic permutations
             u = s * t * s
-            sym = (one_ + s + t + u + three) / 6
-            alt = (one_ - s - t - u + three) / 6
+            sym = (I + s + t + u + three) / 6
+            alt = (I - s - t - u + three) / 6
             add!(Partition(3), _orthogonal_rows(sym, n))
             # type [2,1]: Young's seminormal pairs, v even and v (t + 1/2) odd under the
             # exchange of the first two legs
-            for v in _orthogonal_rows((one_ - sym - alt) * (one_ + s) / 2, n)
+            for v in _orthogonal_rows((I - sym - alt) * (I + s) / 2, n)
                 add!(Partition(2, 1), (v, vec(transpose(v) * t) + v / 2))
             end
             add!(Partition(1, 1, 1), _orthogonal_rows(alt, n))
-        elseif a == b || b == c || a == c
+        elseif _equal_legs(a, b, c) == 2
             s = a == b ? _swap12(a, b, c) : b == c ? _swap23(a, b, c) :
                 _swap12(a, b, c) * _swap23(b, a, c) * _swap12(b, c, a)
-            add!(Partition(2), _orthogonal_rows((one_ + s) / 2, n))
-            add!(Partition(1, 1), _orthogonal_rows((one_ - s) / 2, n))
+            add!(Partition(2), _orthogonal_rows((I + s) / 2, n))
+            add!(Partition(1, 1), _orthogonal_rows((I - s) / 2, n))
         else
-            add!(nothing, [one_[i, :] for i in 1:N])
+            add!(nothing, eachrow(Matrix{_QQ}(I, N, N)))
         end
         length(rows) == N || error("the permutations of ($a, $b, $c) do not split its channels")
         W = _QQ[rows[i][μ] for i in 1:N, μ in 1:N]
@@ -113,17 +113,15 @@ function symmetric_channels(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep
     _common_algebra((a, b, c))
     _check_normalisable(T)
     ch = _adapted_channels(a, b, c)
-    N = length(ch.n)
-    S = _isfloat(T) ? T : SqrtRational
-    U = S[(x = SqrtRational(sign(ch.W[i, μ]), ch.W[i, μ]^2 * ch.n[μ] / ch.norms[i]);
-           _isfloat(T) ? T(x.sign) * sqrt(T(x.square)) : x) for μ in 1:N, i in 1:N]
+    # W[i, μ]·√(n[μ]/norms[i])
+    U = _normalise.(T.(permutedims(ch.W)), T.(permutedims(ch.norms) ./ ch.n), T)
     return (types = copy(ch.types), U = U)
 end
 
 # number of the only channel of the given symmetry
 function _channel_of_type(λ::Union{Symbol, Partition}, a, b, c)
     types = _adapted_channels(a, b, c).types
-    equal = a == b == c ? 3 : a == b || b == c || a == c ? 2 : 1
+    equal = _equal_legs(a, b, c)
     equal == 1 && throw(ArgumentError("the vertex ($a, $b, $c) has no equal legs"))
     want = λ === :symmetric ? Partition(equal) :
            λ === :antisymmetric ? Partition(fill(1, equal)) :
@@ -133,11 +131,4 @@ function _channel_of_type(λ::Union{Symbol, Partition}, a, b, c)
         "the vertex ($a, $b, $c) has $(length(found)) channels of type $(want.parts), not one" *
         (isempty(found) ? "" : "; use `channels = :symmetric` and a number")))
     return only(found)
-end
-
-# change of basis of the index n of an array over the channels
-function _along(A::AbstractArray, n::Int, U::AbstractMatrix)
-    size(A, n) == 0 && return A
-    return [sum(U[I[n], k] * A[CartesianIndex(ntuple(d -> d == n ? k : I[d], ndims(A)))] for k in axes(U, 2))
-            for I in CartesianIndices(ntuple(d -> d == n ? size(U, 1) : size(A, d), ndims(A)))]
 end

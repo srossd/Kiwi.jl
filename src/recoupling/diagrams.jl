@@ -17,6 +17,15 @@
 # multiplies each entry of the result by one overall factor √scale2: hence every entry of a
 # closed diagram is ±√(rational), and the whole computation also runs over a prime field.
 
+# A leg of a diagram: the number of its edge, and whether it is the second end of the edge, which
+# carries the conjugate irrep.
+const _Leg = Tuple{Int, Bool}
+const _Legs = Vector{_Leg}
+_leg_irrep(irreps, (x, second)::_Leg) = second ? conjugate(irreps[x]) : irreps[x]
+
+# the vector v along dimension n, to broadcast against an array with N dimensions
+_along(v::AbstractVector, n::Int, N::Int) = reshape(v, ntuple(d -> d == n ? length(v) : 1, N))
+
 # ---------------------------------------------------------------------------
 # Local moves
 # ---------------------------------------------------------------------------
@@ -51,6 +60,9 @@ function _exchange_blocks(p::Irrep, a::Irrep, b::Irrep, d::Irrep, ::Type{T}) whe
         return out
     end::Dict{Vector{Int}, Vector{Pair{Irrep, Array{T, 4}}}}
 end
+
+# the matrix M of the tree with intermediate irrep e′
+_matrix_to(blocks, e′) = last(blocks[findfirst(((r, _),) -> r == e′, blocks)::Int])
 
 # Trees are packed in a vector: the chosen channel of every vertex placed so far, then
 # (c_k, μ_k) for each open leg, with irreps numbered by an _IrrepTable.
@@ -126,7 +138,7 @@ end
 
 # Contract every edge with both ends among the open legs, nearest pair first.
 # `op(:exchange, k)` and `op(:contract, k)` are called for each move.
-function _close_edges!(op, legs::Vector{Tuple{Int, Bool}})
+function _close_edges!(op, legs::_Legs)
     while true
         best = (0, 0)
         for j in eachindex(legs), i in 1:(j - 1)
@@ -145,27 +157,30 @@ end
 
 # Order of the vertices.  An exchange with n legs open costs roughly the number of trees, taken
 # as 4ⁿ.  From every starting vertex, add the vertex that is cheapest next, and keep the best order.
-function _vertex_order(vertices::Vector{Vector{Tuple{Int, Bool}}})
+function _vertex_order(vertices::Vector{_Legs})
     n = length(vertices)
-    best, bestcost = collect(1:n), Inf
-    for first in 1:n
-        order, legs, total, left = Int[], Tuple{Int, Bool}[], 0.0, collect(1:n)
-        while !isempty(left)
-            candidates = isempty(order) ? [first] : left
-            choice = nothing
-            for v in candidates
-                l = vcat(legs, vertices[v])
-                cost = Ref(4.0^length(l))
-                _close_edges!((move, k) -> move == :exchange && (cost[] += 4.0^length(l)), l)
-                score = (4.0^length(l) + cost[], v)
-                (choice === nothing || score < choice[1]) && (choice = (score, v, l, cost[]))
-            end
-            _, v, legs, cost = choice
-            push!(order, v); total += cost
-            setdiff!(left, v)
-            total >= bestcost && break
+    # (score, cost, open legs) after adding the vertex v
+    function add(legs, v)
+        legs = vcat(legs, vertices[v])
+        cost = 4.0^length(legs)
+        _close_edges!(legs) do move, _
+            move == :exchange && (cost += 4.0^length(legs))
         end
-        isempty(left) && total < bestcost && ((best, bestcost) = (order, total))
+        return cost + 4.0^length(legs), cost, legs
+    end
+    best, bestcost = collect(1:n), Inf
+    for start in 1:n
+        _, total, legs = add(_Leg[], start)
+        order = [start]
+        while length(order) < n && total < bestcost
+            left = setdiff(1:n, order)
+            steps = [add(legs, v) for v in left]
+            i = argmin(first.(steps))
+            _, cost, legs = steps[i]
+            push!(order, left[i])
+            total += cost
+        end
+        total < bestcost && ((best, bestcost) = (order, total))
     end
     return best
 end
@@ -174,14 +189,11 @@ end
 # Closed diagrams of one simple algebra, or one u(1)
 # ---------------------------------------------------------------------------
 
-# A diagram: for each vertex, its legs as (edge number, is this the second end?), and the irreps
-# of the edges.  Returns `(value, scale2)`, arrays with one index per vertex.
-const _Legs = Vector{Tuple{Int, Bool}}
-
+# The diagram with the given vertices, `irreps` being those of the edges.  Returns
+# `(value, scale2)`, arrays with one index per vertex.
 function _raw_diagram(vertices::Vector{_Legs}, irreps::Vector{<:Irrep}, ::Type{T}) where {T}
     g = first(irreps).algebra
-    at((x, second)) = second ? conjugate(irreps[x]) : irreps[x]
-    triples = [map(at, Tuple(v)) for v in vertices]
+    triples = [Tuple(_leg_irrep(irreps, leg) for leg in v) for v in vertices]
     N = Tuple(nsymbol(a, b, conjugate(c)) for (a, b, c) in triples)
     value, scale2 = zeros(T, N), ones(T, N)
     any(iszero, N) && return value, scale2
@@ -192,21 +204,21 @@ function _raw_diagram(vertices::Vector{_Legs}, irreps::Vector{<:Irrep}, ::Type{T
         cb = conjugate(c)
         nμ = intertwiner(a, b, cb; T).norms2
         n1 = intertwiner(cb, c, _unit(g); T).norms2[1]
-        scale2 ./= reshape(nμ .* n1, ntuple(i -> i == n ? length(nμ) : 1, length(N)))
+        scale2 ./= _along(nμ .* n1, n, length(N))
         sgn *= onej(c)
     end
 
     order = _vertex_order(vertices)
     table = _IrrepTable(g)
     state = Dict{Vector{Int}, T}(Int[] => one(T))
-    legs = Tuple{Int, Bool}[]
+    legs = _Leg[]
     for (m, v) in enumerate(order)
         state = _append_vertex(state, table, m - 1, triples[v]...)
         append!(legs, vertices[v])
         _close_edges!(legs) do move, k
-            a = at(legs[k])
+            a = _leg_irrep(irreps, legs[k])
             if move == :exchange
-                state = _exchange_legs(state, table, m, k, a, at(legs[k + 1]))
+                state = _exchange_legs(state, table, m, k, a, _leg_irrep(irreps, legs[k + 1]))
             else
                 state = _contract_legs(state, table, m, k, a)
                 # the edge is joined with Z of its first end; Z_ā = ϰ_a Z_aᵀ
@@ -215,26 +227,30 @@ function _raw_diagram(vertices::Vector{_Legs}, irreps::Vector{<:Irrep}, ::Type{T
             end
         end
     end
+    position = invperm(order)
     for (key, x) in state
-        value[key[invperm(order)]...] = sgn * x
+        value[key[position]...] = sgn * x
     end
     return value, scale2
 end
 
 # u(1): each invariant is 1 if its charges add up to zero
 function _raw_diagram(vertices::Vector{_Legs}, irreps::Vector{<:U1Irrep}, ::Type{T}) where {T}
-    ok(v) = iszero(sum(second ? -irreps[x].charge : irreps[x].charge for (x, second) in v))
-    N = Tuple(Int(ok(v)) for v in vertices)
+    N = Tuple(Int(iszero(sum(_leg_irrep(irreps, leg).charge for leg in v))) for v in vertices)
     return ones(T, N), ones(T, N)
 end
 
 # products: the invariants are products, with channels ordered as in TensorKitSectors (the
 # channel of the last factor runs fastest)
 function _raw_diagram(vertices::Vector{_Legs}, irreps::Vector{<:ProductIrrep}, ::Type{T}) where {T}
-    parts = [_raw_diagram(vertices, [r.factors[i] for r in irreps], T) for i in eachindex(first(irreps).factors)]
-    return _kron_all(first.(parts)), _kron_all(last.(parts))
+    return _kron_factors(i -> _raw_diagram(vertices, [r.factors[i] for r in irreps], T), first(irreps))
 end
 
+# (value, scale2) of a product algebra, from f(i) = (value, scale2) of its factor i
+function _kron_factors(f, r::ProductIrrep)
+    parts = map(f, eachindex(r.factors))
+    return _kron_all(first.(parts)), _kron_all(last.(parts))
+end
 _kron_all(As) = foldl(_kron_nd, As)
 function _kron_nd(A::AbstractArray, B::AbstractArray)
     sB = size(B)
@@ -245,35 +261,61 @@ end
 _common_algebra(rs) = all(r -> r.algebra == first(rs).algebra, rs) ||
     throw(ArgumentError("irreps of different algebras: " * join(unique(string(r.algebra) for r in rs), ", ")))
 
-# x·√scale2
-_restore(x, scale2, ::Type{T}) where {T} =
-    _isfloat(T) ? x * sqrt(scale2) : SqrtRational(sign(x), Rational{BigInt}(x)^2 * Rational{BigInt}(scale2))
+# value·√scale2, entry by entry
+_unitary(value, scale2, ::Type{T}) where {T} = _normalise.(value, inv.(scale2), T)
 
 # ---------------------------------------------------------------------------
 # User interface
 # ---------------------------------------------------------------------------
 
-_vertex_entry(v::Pair) = (collect(Any, first(v)), last(v))
-_vertex_entry(v) = (collect(Any, v), nothing)
+# A parsed diagram.  The channel of a vertex is an integer, `:` for all channels, a vector of
+# coefficients or a TensorKit tensor.  If `adapted[n]`, the first two refer to `symmetric_channels`.
+struct _Diagram{R <: AbstractIrrep}
+    edges::Vector{Any}                 # labels, in order of appearance
+    irreps::Vector{R}                  # of the edges, at their first ends
+    vertices::Vector{_Legs}
+    channels::Vector{Any}
+    adapted::Vector{Bool}
+end
+_leg_irreps(D::_Diagram, n::Int) = [_leg_irrep(D.irreps, leg) for leg in D.vertices[n]]
 
-# (labels, μ) of each vertex, irrep of each label, distinct labels, number of appearances
-function _parse_diagram(vertices, irreps)
-    entries = map(_vertex_entry, collect(vertices))
-    isempty(entries) && throw(ArgumentError("a diagram needs at least one vertex"))
-    rep = Dict{Any, AbstractIrrep}(k => r for (k, r) in pairs(irreps isa AbstractVector ? Dict(irreps) : irreps))
-    times = Dict{Any, Int}()
-    edges = Any[]
-    for (labels, _) in entries, x in labels
-        haskey(rep, x) || throw(ArgumentError("no irrep given for the edge $(repr(x))"))
-        haskey(times, x) || push!(edges, x)
-        times[x] = get(times, x, 0) + 1
-        times[x] <= 2 || throw(ArgumentError("the edge $(repr(x)) appears more than twice"))
+function _parse_diagram(vertices, irreps, basis::Symbol)
+    isempty(vertices) && throw(ArgumentError("a diagram needs at least one vertex"))
+    rep = irreps isa AbstractVector ? Dict(irreps) : irreps
+    edges, legs, channels = Any[], _Legs[], Any[]
+    second = Set{Int}()                # edges that have appeared twice
+    for v in vertices
+        labels, μ = v isa Pair ? v : (v, :)
+        push!(channels, μ === nothing ? Colon() : μ)
+        push!(legs, map(collect(Any, labels)) do x
+            haskey(rep, x) || throw(ArgumentError("no irrep given for the edge $(repr(x))"))
+            i = findfirst(isequal(x), edges)
+            i === nothing && (push!(edges, x); return (length(edges), false))
+            i in second && throw(ArgumentError("the edge $(repr(x)) appears more than twice"))
+            push!(second, i)
+            return (i, true)
+        end)
     end
-    _common_algebra([rep[x] for x in edges])
-    return entries, rep, edges, times
+    rs = [rep[x] for x in edges]
+    _common_algebra(rs)
+
+    D = _Diagram(edges, rs, legs, channels, fill(false, length(legs)))
+    for (n, μ) in enumerate(channels)
+        μ isa Union{Integer, Colon, Symbol, Partition, AbstractVector} || continue
+        length(legs[n]) == 3 || throw(ArgumentError(
+            "vertex $n has $(length(legs[n])) legs, not three: give its tensor as `labels => tensor`"))
+        if μ isa Union{Symbol, Partition}
+            D.channels[n] = _channel_of_type(μ, _leg_irreps(D, n)...)
+            D.adapted[n] = true
+        else
+            D.adapted[n] = basis == :symmetric && !(μ isa AbstractVector)
+        end
+    end
+    return D
 end
 
-# method in ext/KiwiTensorKitExt.jl
+# (D, coefficients, open, T), where coefficients[n] is the channel of the vertex n in the basis of
+# `threej`, or a matrix with the channels of a free index as columns; in ext/KiwiTensorKitExt.jl
 function _contract_with_tensorkit end
 
 """
@@ -335,79 +377,64 @@ function contract_diagram(vertices, irreps; T::Type = Float64, normalized::Bool 
     channels in (:threej, :symmetric) || throw(ArgumentError("channels must be :threej or :symmetric"))
     method in (:auto, :recoupling, :tensorkit) ||
         throw(ArgumentError("method must be :auto, :recoupling or :tensorkit"))
-    entries, rep, edges, times = _parse_diagram(vertices, irreps)
-    number = Dict(x => i for (i, x) in enumerate(edges))
-    visited = Set{Any}()
-    verts = map(entries) do (labels, _)
-        _Legs(map(x -> (second = x in visited; push!(visited, x); (number[x], second)), labels))
-    end
-    legs(n) = [second ? conjugate(rep[edges[x]]) : rep[edges[x]] for (x, second) in verts[n]]
+    D = _parse_diagram(vertices, irreps, channels)
+    closed = sum(length, D.vertices) == 2 * length(D.edges)
+    simple = closed && all(μ -> μ isa Union{Integer, Colon}, D.channels)
 
-    # channels given by their symmetry, and vertices whose index is in the adapted basis
-    adapted = Bool[channels == :symmetric && (μ === nothing || μ === (:) || μ isa Integer) for (_, μ) in entries]
-    entries = map(enumerate(entries)) do (n, (labels, μ))
-        μ isa Union{Symbol, Partition} || return (labels, μ)
-        length(labels) == 3 || throw(ArgumentError("vertex $n has $(length(labels)) legs, not three"))
-        adapted[n] = true
-        return (labels, _channel_of_type(μ, legs(n)...))
-    end
-
-    simple = all(==(2), values(times)) &&
-        all(((labels, μ),) -> length(labels) == 3 && (μ === nothing || μ === (:) || μ isa Integer), entries)
     if method == :tensorkit || (method == :auto && !simple)
         _isfloat(T) && normalized || throw(ArgumentError(
             "open legs, combinations of channels, tensors as vertices and `method = :tensorkit` need a " *
             "floating-point `T` and `normalized = true`"))
         isempty(methods(_contract_with_tensorkit)) &&
             throw(ArgumentError("this diagram needs TensorKit: run `using TensorKit` first"))
-        return _contract_adapted_with_tensorkit(entries, adapted, legs, rep, edges, times; open, T)
+        coefficients = map(eachindex(D.channels)) do n
+            D.adapted[n] || return D.channels[n]
+            U = symmetric_channels(_leg_irreps(D, n)...; T).U
+            return U[:, _check_channel(D.channels[n], size(U, 2), " of vertex $n")]
+        end
+        return _contract_with_tensorkit(D, coefficients, open, T)
     end
+
     simple || throw(ArgumentError(
         "`method = :recoupling` needs a closed diagram of three-leg vertices with integer channels"))
     open === nothing || isempty(open) || throw(ArgumentError("the diagram has no open legs"))
-
-    value, scale2 = _raw_diagram(_Legs[verts...], [rep[x] for x in edges], T)
-    index = Any[μ isa Integer ? _check_channel(μ, size(value, n), n) : Colon() for (n, (_, μ)) in enumerate(entries)]
-    if _isfloat(T) && any(adapted)
-        # the scale of the raw channels depends on the scalar type: normalize them first
-        value, scale2 = _restore.(value, scale2, T), ones(T, size(value))
-    end
-    for n in findall(adapted)
-        size(value, n) == 0 && continue
-        if _isfloat(T)
-            value = _along(value, n, transpose(symmetric_channels(legs(n)...; T).U))
-            continue
-        end
-        # the vertex n is Σ_μ W[i, μ] · (raw channel μ), and scale2 contains 1/(its norm²)
-        ch = _adapted_channels(legs(n)...)
-        value = _along(value, n, T.(ch.W))
-        shape = ntuple(d -> d == n ? length(ch.n) : 1, ndims(value))
-        scale2 = scale2 .* reshape(T.(ch.n ./ ch.norms), shape)
-    end
-    value, scale2 = value[index...], scale2[index...]
-    normalized || return (value = value, scale2 = scale2)
-    _check_normalisable(T)
-    return _restore.(value, scale2, T)
+    normalized && _check_normalisable(T)
+    value, scale2 = _adapt_channels(_raw_diagram(D.vertices, D.irreps, T)..., D, T)
+    selected = [_check_channel(μ, size(value, n), " of vertex $n") for (n, μ) in enumerate(D.channels)]
+    value, scale2 = value[selected...], scale2[selected...]
+    return normalized ? _unitary(value, scale2, T) : (value = value, scale2 = scale2)
 end
 
-function _check_channel(μ, N, n)
-    1 <= μ <= N || throw(ArgumentError("multiplicity label $μ of vertex $n out of range 1:$N"))
+_check_channel(::Colon, N, where = "") = Colon()
+function _check_channel(μ::Integer, N, where = "")
+    1 <= μ <= N || throw(ArgumentError("multiplicity label $μ$where out of range 1:$N"))
     return Int(μ)
 end
 
-# TensorKit works with the channels of `threej`; change basis before or after
-function _contract_adapted_with_tensorkit(entries, adapted, legs, rep, edges, times; open, T)
-    U = Dict(n => symmetric_channels(legs(n)...; T).U for n in findall(adapted))
-    entries = map(enumerate(entries)) do (n, (labels, μ))
-        adapted[n] && μ isa Integer ? (labels, U[n][:, _check_channel(μ, size(U[n], 2), n)]) : (labels, μ)
+# from the channels of `threej` to those of `symmetric_channels`, at the vertices marked in D
+function _adapt_channels(value, scale2, D::_Diagram, ::Type{T}) where {T}
+    any(D.adapted) || return value, scale2
+    if _isfloat(T)
+        # the scale of the raw channels depends on the scalar type: normalize them first
+        value, scale2 = _unitary(value, scale2, T), ones(T, size(value))
     end
-    x = _contract_with_tensorkit(entries, rep, edges, times; open, T)
-    free = [n for (n, (_, μ)) in enumerate(entries) if μ === nothing || μ === (:)]
-    for (d, n) in enumerate(free)
-        adapted[n] && (x = _along(x, d, transpose(U[n])))
+    for n in findall(D.adapted)
+        rs = _leg_irreps(D, n)
+        if _isfloat(T)
+            value = _apply(transpose(symmetric_channels(rs...; T).U), value, n)
+        else
+            # scale2 contains 1/(norm² of the raw channel μ), wanted is 1/(norm² of channel i)
+            ch = _adapted_channels(rs...)
+            value = _apply(T.(ch.W), value, n)
+            scale2 = scale2 .* _along(T.(ch.n ./ ch.norms), n, ndims(value))
+        end
     end
-    return x
+    return value, scale2
 end
+
+# the square matrix M applied to the index n of A
+_apply(M::AbstractMatrix, A::AbstractArray, n::Int) =
+    isempty(A) ? A : mapslices(x -> M * x, A; dims = n)
 
 # ---------------------------------------------------------------------------
 # 9j symbols
@@ -440,22 +467,26 @@ function ninej(a::AbstractIrrep, b::AbstractIrrep, e::AbstractIrrep,
                T::Type = Float64, normalized::Bool = true)
     js = (a, b, e, c, d, f, g, h, J)
     _common_algebra(js)
-    value, scale2 = _raw_ninej(js..., T)
-    normalized || return (value = value, scale2 = scale2)
-    _check_normalisable(T)
-    return _restore.(value, scale2, T)
+    normalized && _check_normalisable(T)
+    value, scale2 = _raw_ninej(js, T)
+    return normalized ? _unitary(value, scale2, T) : (value = value, scale2 = scale2)
 end
+
+# the vertices x ⊗ y → z of the rows, then of the columns
+_ninej_vertices((a, b, e, c, d, f, g, h, J)) =
+    ((a, b, e), (c, d, f), (e, f, J), (a, c, g), (b, d, h), (g, h, J))
 
 # Both trees are expanded in the trees ((a b → e) c → x) d → J and ((a c → g) b → x) d → J with
 # F-symbols, and these differ by the exchange of b and c.
-function _raw_ninej(a::Irrep, b::Irrep, e::Irrep, c::Irrep, d::Irrep, f::Irrep,
-                    g::Irrep, h::Irrep, J::Irrep, ::Type{T}) where {T}
-    triples = ((a, b, e), (c, d, f), (e, f, J), (a, c, g), (b, d, h), (g, h, J))
-    N = map(t -> nsymbol(t...), triples)
+function _raw_ninej(js::NTuple{9, Irrep}, ::Type{T}) where {T}
+    a, b, e, c, d, f, g, h, J = js
+    vertices = _ninej_vertices(js)
+    N = map(v -> nsymbol(v...), vertices)
     value, scale2 = zeros(T, N), ones(T, N)
     any(iszero, N) && return value, scale2
-    for (n, t) in enumerate(triples)
-        scale2 ./= reshape(intertwiner(t...; T).norms2, ntuple(i -> i == n ? N[n] : 1, 6))
+    norms = [intertwiner(v...; T).norms2 for v in vertices]
+    for (n, nμ) in enumerate(norms)
+        scale2 ./= _along(nμ, n, 6)
     end
     for x in _channels(e, c)
         (nsymbol(x, d, J) > 0 && nsymbol(g, b, x) > 0) || continue
@@ -463,7 +494,6 @@ function _raw_ninej(a::Irrep, b::Irrep, e::Irrep, c::Irrep, d::Irrep, f::Irrep,
         R = fsymbol(g, b, d, J, x, h; T, normalized = false)      # [σ, ρ, n2, n3]
         # tree (e; m1, ν) = Σ M[m1, ν, n1, σ] · tree (g; n1, σ), so ⟨g-tree, e-tree⟩ = M · norms²
         M = _matrix_to(_exchange_blocks(a, b, c, x, T)[e.dynkin_labels], g)
-        ng = intertwiner(a, c, g; T).norms2
         nν, nρ = L.norms[1], L.norms[2]
         for I in CartesianIndices(value)
             m1, m2, m3, n1, n2, n3 = Tuple(I)
@@ -471,22 +501,16 @@ function _raw_ninej(a::Irrep, b::Irrep, e::Irrep, c::Irrep, d::Irrep, f::Irrep,
             for ν in axes(L.F, 1), ρ in axes(L.F, 2), σ in axes(R.F, 1)
                 s += L.F[ν, ρ, m2, m3] / (nν[ν] * nρ[ρ]) * M[m1, ν, n1, σ] * R.F[σ, ρ, n2, n3]
             end
-            value[I] += s * ng[n1]
+            value[I] += s * norms[4][n1]
         end
     end
     return value, scale2
 end
-_matrix_to(blocks, g) = last(blocks[findfirst(((e, _),) -> e == g, blocks)::Int])
 
-function _raw_ninej(a::U1Irrep, b::U1Irrep, e::U1Irrep, c::U1Irrep, d::U1Irrep, f::U1Irrep,
-                    g::U1Irrep, h::U1Irrep, J::U1Irrep, ::Type{T}) where {T}
-    N = map(((x, y, z),) -> Int(x.charge + y.charge == z.charge),
-            ((a, b, e), (c, d, f), (e, f, J), (a, c, g), (b, d, h), (g, h, J)))
+function _raw_ninej(js::NTuple{9, U1Irrep}, ::Type{T}) where {T}
+    N = map(((x, y, z),) -> Int(x.charge + y.charge == z.charge), _ninej_vertices(js))
     return ones(T, N), ones(T, N)
 end
 
-function _raw_ninej(a::ProductIrrep, rest...)
-    js, T = (a, rest[1:8]...), rest[9]
-    parts = [_raw_ninej(map(r -> r.factors[i], js)..., T) for i in eachindex(a.factors)]
-    return _kron_all(first.(parts)), _kron_all(last.(parts))
-end
+_raw_ninej(js::NTuple{9, ProductIrrep}, ::Type{T}) where {T} =
+    _kron_factors(i -> _raw_ninej(map(r -> r.factors[i], js), T), first(js))

@@ -150,6 +150,7 @@ symbol has a raw form, `normalized = false`, that takes no square roots:
 | `asymbol(a,b,c; T)` | `(A, norms, scale2)` | ``\sqrt{\text{scale2}}\,A[μν]/\sqrt{n_{\rm cup} n_{\rm unit} n_μ n_ν}`` |
 | `bsymbol(a,b,c; T)` | `(B, norms, scale2)` | ``\sqrt{\text{scale2}}\,B[μν]/\sqrt{n_μ n_ν n_{\rm cup} n_{\rm unit}}`` |
 | `fusion_tensor(a,b,c; T)` | `(C, gram_a, gram_b, gram_c, norms2)` | ``(R_a ⊗ R_b)\, C_μ R_c^{-1}/\sqrt{n_μ}`` |
+| `ninej(…; T)`, `contract_diagram(…; T)` | `(value, scale2)` | ``\sqrt{\text{scale2}}\,\text{value}``, entry by entry |
 
 The 1j symbol `onej(a)` is a sign computed once, exactly, and cached per irrep.
 
@@ -284,8 +285,9 @@ contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b
 ### Scalar types and limits
 
 * Every function takes `T = BigFloat`, which must be the same for all tensors of a contraction:
-  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  `@tensor` contractions work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or
-  more legs on one side to plain arrays.
+  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  `@tensor` contractions
+  work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or more legs on one side
+  to plain arrays.
 * Kiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
   the first `BigFloat` computation, not in between.
 * TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are only

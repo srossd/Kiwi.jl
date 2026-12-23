@@ -4,10 +4,9 @@ module KiwiTensorKitSectorsExt
 # in the lowering basis with a floating-point scalar type `T`; see
 # `recoupling/symbols.jl` for the conventions (which follow TensorKitSectors).
 
-using Kiwi
+import Kiwi
 using Kiwi: Irrep, LieAlgebra
-using TensorKitSectors
-using TensorKitSectors: SectorValues, SectorSet, GenericFusion, UniqueFusion, Bosonic
+using TensorKitSectors: TensorKitSectors, Sector, ProductSector, SectorValues, SectorSet, GenericFusion, UniqueFusion, Bosonic
 import TensorKitSectors: Nsymbol, Fsymbol, Rsymbol, Asymbol, Bsymbol, dim, sqrtdim, invsqrtdim,
                          fusiontensor, dual, unit, ⊗, ⊠,
                          FusionStyle, BraidingStyle, sectorscalartype, fusionscalartype,

@@ -7,6 +7,7 @@ module KiwiTensorKitExt
 import Kiwi
 using Kiwi: AbstractIrrep, LieAlgebra, tensorkit_sector, tensorkit_space, conjugate,
             fusion_vertex, invariant_vertex, cup_tensor, generator_tensor, d_tensor
+using LinearAlgebra: I
 using TensorKit
 using TensorKit: TensorOperations, Nsymbol, GenericFusion, FusionStyle, frobenius_schur_phase, unit
 using TensorKit.TensorOperations: ncon
@@ -26,58 +27,51 @@ end
 _nsymbol(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep) =
     Int(Nsymbol(tensorkit_sector(a), tensorkit_sector(b), tensorkit_sector(c)))
 
-_same_algebra(rs::AbstractIrrep...) =
-    all(r -> r.algebra == first(rs).algebra, rs) ||
-        throw(ArgumentError("irreps of different algebras: " * join(unique(string(r.algebra) for r in rs), ", ")))
-
 # multiplicity label of the first vertex of a fusion tree
 _label(f) = FusionStyle(f) isa GenericFusion ? f.vertices[1] : 1
 
 # coefficients (channels × columns) selected by `μ`, and whether to keep a multiplicity leg
-_channels(::Colon, N, T) = (T[i == j for i in 1:N, j in 1:N], true)
-function _channels(μ::Integer, N, T)
-    1 <= μ <= N || throw(ArgumentError("multiplicity label $μ out of range 1:$N"))
-    return (reshape(T[i == μ for i in 1:N], N, 1), false)
-end
-function _channels(u::AbstractVector{<:Number}, N, T)
+_coefficients(::Colon, N, T) = (Matrix{T}(I, N, N), true)
+_coefficients(μ::Integer, N, T) = (Matrix{T}(I, N, N)[:, [Kiwi._check_channel(μ, N)]], false)
+function _coefficients(u::AbstractVector{<:Number}, N, T)
     length(u) == N || throw(ArgumentError("$(length(u)) coefficients given for multiplicity $N"))
     return (reshape(Vector{T}(u), N, 1), false)
 end
-function _channels(::Nothing, N, T)
+function _coefficients(::Nothing, N, T)
     N == 1 || throw(ArgumentError("multiplicity $N: give a label in 1:$N, a vector of coefficients, or `:`"))
     return (ones(T, 1, 1), false)
 end
 
-function Kiwi.fusion_vertex(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep, μ = nothing;
-                            T::Type = Float64)
-    _same_algebra(a, b, c)
-    U, keep = _channels(μ, _nsymbol(a, b, c), T)
-    Va, Vb, Vc = tensorkit_space(a; T), tensorkit_space(b; T), tensorkit_space(c; T)
-    M = _space(unit(sectortype(Va)), size(U, 2))
-    t = zeros(T, Va ⊗ Vb ← (keep ? Vc ⊗ M : ProductSpace(Vc)))
+# the tensor whose first vertex has the coefficients U[:, j], for the index j of the multiplicity leg
+function _vertex_tensor(codomain, domain, U)
+    t = zeros(eltype(U), codomain ← domain)
     for (f₁, f₂) in fusiontrees(t)
         t[f₁, f₂] .= reshape(U[_label(f₁), :], size(t[f₁, f₂]))
     end
     return t
+end
+_multiplicity_space(V, U) = _space(unit(sectortype(V)), size(U, 2))
+
+function Kiwi.fusion_vertex(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep, μ = nothing;
+                            T::Type = Float64)
+    Kiwi._common_algebra((a, b, c))
+    U, keep = _coefficients(μ, _nsymbol(a, b, c), T)
+    Va, Vb, Vc = tensorkit_space(a; T), tensorkit_space(b; T), tensorkit_space(c; T)
+    return _vertex_tensor(Va ⊗ Vb, keep ? Vc ⊗ _multiplicity_space(Vc, U) : ProductSpace(Vc), U)
 end
 
 # In TensorKit's tree basis the invariants are a ⊗ b → c̄ (μ), c̄ ⊗ c → 1; the last vertex is
 # Z_c̄/√dim(c) = ϰ_c Z_cᵀ/√dim(c), whereas `threej` closes with Z_c.
 function Kiwi.invariant_vertex(a::AbstractIrrep, b::AbstractIrrep, c::AbstractIrrep, μ = nothing;
                                T::Type = Float64)
-    _same_algebra(a, b, c)
+    Kiwi._common_algebra((a, b, c))
     if μ isa Union{Symbol, Kiwi.Partition}
         μ = Kiwi.symmetric_channels(a, b, c; T).U[:, Kiwi._channel_of_type(μ, a, b, c)]
     end
-    U, keep = _channels(μ, _nsymbol(a, b, conjugate(c)), T)
+    U, keep = _coefficients(μ, _nsymbol(a, b, conjugate(c)), T)
     Va, Vb, Vc = tensorkit_space(a; T), tensorkit_space(b; T), tensorkit_space(c; T)
-    M = _space(unit(sectortype(Va)), size(U, 2))
-    t = zeros(T, Va ⊗ Vb ⊗ Vc ← (keep ? ProductSpace(M) : one(Va)))
     ϰ = frobenius_schur_phase(tensorkit_sector(c; T))
-    for (f₁, f₂) in fusiontrees(t)
-        t[f₁, f₂] .= ϰ .* reshape(U[_label(f₁), :], size(t[f₁, f₂]))
-    end
-    return t
+    return _vertex_tensor(Va ⊗ Vb ⊗ Vc, keep ? ProductSpace(_multiplicity_space(Vc, U)) : one(Vc), ϰ * U)
 end
 
 function Kiwi.cup_tensor(a::AbstractIrrep; T::Type = Float64)
@@ -132,46 +126,40 @@ function _contraction_order(network, cost)
     return order
 end
 
-# `entries`, `rep`, `edges` and `times` as returned by Kiwi._parse_diagram
-function Kiwi._contract_with_tensorkit(entries, rep, edges, times; open, T::Type)
-    outer = filter(x -> times[x] == 1, edges)
+# the tensors of the vertex n, one per channel
+function _vertex_tensors(D, n, μ, T)
+    rs = Kiwi._leg_irreps(D, n)
+    if μ isa AbstractTensorMap
+        W = ProductSpace(map(r -> tensorkit_space(r; T), rs)...)
+        space(μ) == (W ← one(W)) || throw(SpaceMismatch(
+            "the tensor of vertex $n is in $(space(μ)), but its legs need $(W ← one(W))"))
+        return [μ]
+    end
+    μ isa Colon && return [invariant_vertex(rs..., k; T) for k in 1:_nsymbol(rs[1], rs[2], conjugate(rs[3]))]
+    μ isa AbstractMatrix && return [invariant_vertex(rs..., u; T) for u in eachcol(μ)]
+    return [invariant_vertex(rs..., μ; T)]
+end
+
+function Kiwi._contract_with_tensorkit(D::Kiwi._Diagram, coefficients, open, T::Type)
+    second_ends = [x for v in D.vertices for (x, second) in v if second]
+    outer = D.edges[setdiff(eachindex(D.edges), second_ends)]
     legs = open === nothing ? outer : collect(Any, open)
     (issetequal(legs, outer) && allunique(legs)) ||
         throw(ArgumentError("`open` must list the labels that appear once: $(join(repr.(outer), ", "))"))
 
-    # integer labels for ncon: −1, −2, … for open legs, 1, 2, … for contracted ones
-    label = Dict{Any, Int}(x => -i for (i, x) in enumerate(legs))
-    for (i, x) in enumerate(filter(x -> times[x] == 2, edges))
-        label[x] = i
-    end
-    network = [Int[label[x] for x in labels] for (labels, _) in entries]
-    cost = Dict{Int, Float64}(label[x] => Float64(Kiwi.dimension(rep[x])) for x in edges)
+    # labels for ncon: the number of a contracted edge, and −1, −2, … for the open legs
+    label = [(i = findfirst(isequal(x), legs); i === nothing ? n : -i) for (n, x) in enumerate(D.edges)]
+    network = [[label[x] for (x, _) in v] for v in D.vertices]
+    cost = Dict(label[x] => Float64(Kiwi.dimension(r)) for (x, r) in enumerate(D.irreps))
 
-    # tensors of each vertex, one per channel, with second ends turned into dual legs
-    visited = Set{Any}()
-    free = Int[]
-    tensors = map(enumerate(entries)) do (n, (labels, μ))
-        second = map(x -> x in visited || (push!(visited, x); false), labels)
-        rs = [s ? conjugate(rep[x]) : rep[x] for (x, s) in zip(labels, second)]
-        ts = if μ isa AbstractTensorMap
-            W = ProductSpace(map(r -> tensorkit_space(r; T), rs)...)
-            space(μ) == (W ← one(W)) || throw(SpaceMismatch(
-                "the tensor of vertex $n is in $(space(μ)), but its legs $(Tuple(labels)) need $(W ← one(W))"))
-            [μ]
-        else
-            length(labels) == 3 ||
-                throw(ArgumentError("vertex $n has $(length(labels)) legs: give its tensor as `labels => tensor`"))
-            if μ === nothing || μ === (:)
-                push!(free, n)
-                [invariant_vertex(rs..., k; T) for k in 1:_nsymbol(rs[1], rs[2], conjugate(rs[3]))]
-            else
-                [invariant_vertex(rs..., μ; T)]
-            end
-        end
-        for (k, x) in enumerate(labels)
-            second[k] || continue
-            cup = cup_tensor(rep[x]; T)
-            inds = [i == k ? 1 : -i for i in eachindex(labels)]
+    # tensors of each vertex, with second ends turned into dual legs
+    tensors = map(eachindex(D.vertices)) do n
+        ts = _vertex_tensors(D, n, coefficients[n], T)
+        v = D.vertices[n]
+        for (k, (x, second)) in enumerate(v)
+            second || continue
+            cup = cup_tensor(D.irreps[x]; T)
+            inds = [i == k ? 1 : -i for i in eachindex(v)]
             ts = [ncon([t, cup], [inds, [-k, 1]], [false, true]) for t in ts]
         end
         ts
@@ -179,18 +167,20 @@ function Kiwi._contract_with_tensorkit(entries, rep, edges, times; open, T::Type
 
     order = _contraction_order(network, cost)
     conjlist = fill(false, length(network))
-    function value(I)
-        ts = Any[t[1] for t in tensors]
-        for (n, k) in zip(free, Tuple(I))
-            ts[n] = tensors[n][k]
-        end
-        x = ncon(ts, network, conjlist; order)
+    function value(ks)
+        x = ncon(Any[ts[k] for (ts, k) in zip(tensors, ks)], network, conjlist; order)
         return isempty(legs) && !(x isa Number) ? TensorOperations.tensorscalar(x) : x
     end
-    isempty(free) && return value(())
-    sizes = Tuple(length(tensors[n]) for n in free)
+    # one index for each vertex with free channels
+    free = [μ isa Union{Colon, AbstractMatrix} for μ in coefficients]
+    any(free) || return value(ones(Int, length(tensors)))
+    sizes = Tuple(length.(tensors[free]))
     prod(sizes) == 0 && isempty(legs) && return zeros(T, sizes)
-    return [value(I) for I in CartesianIndices(sizes)]
+    return map(CartesianIndices(sizes)) do K
+        ks = ones(Int, length(tensors))
+        ks[free] .= Tuple(K)
+        value(ks)
+    end
 end
 
 end # module
