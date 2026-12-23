@@ -110,9 +110,19 @@ fsymbol(j(1), j(1), j(2), j(2), j(0), j(1); T = Rational{BigInt})   # exactly -â
 ```
 
 Symbols are also available in a rational gauge (`normalized = false`), over
-`Rational{BigInt}` or a prime field.  With TensorKitSectors loaded,
-`tensorkit_sector(g)` turns the irreps of `g` into a TensorKit sector.  F- and
-R-symbols can be cached on disk across sessions (`enable_disk_cache!()`).
+`Rational{BigInt}` or a prime field.  F- and R-symbols can be cached on disk across
+sessions (`enable_disk_cache!()`).
+
+With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, Kiwi also contracts
+arbitrary networks of invariant tensors, including 9j symbols:
+
+```julia
+using TensorKit
+ninej(a, a, a, a, a, a, a, a, a)                # {8 8 8; 8 8 8; 8 8 8}, one index per multiplicity
+contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)],
+                 Dict(i => a for i in 1:6))     # tetrahedron of octets
+f = f_tensor(a.algebra); t = generator_tensor(a) # structure constants, generators: use with @tensor
+```
 
 ### Spinor-type products over weights
 

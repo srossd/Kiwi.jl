@@ -581,6 +581,14 @@ end
     end
 
     @testset "Float linear algebra helpers" begin
+        # BigFloat null spaces (no LAPACK SVD), and symbols with multiplicity that need them
+        M = big.([1 2 3 4; 2 4 6 8; 0 1 0 1])
+        N = Kiwi._nullspace(BigFloat.(M))
+        @test size(N) == (4, 2) && norm(M * N) < 1e-70 && norm(N' * N - I) < 1e-70
+        ad = Irrep(SU(3), 1, 1)
+        @test fsymbol(ad, ad, ad, ad, ad, ad; T = BigFloat) ≈ fsymbol(ad, ad, ad, ad, ad, ad)
+        @test all(abs.(BigFloat.(rsymbol(ad, ad, ad; T = Rational{BigInt})) - rsymbol(ad, ad, ad; T = BigFloat)) .< 1e-60)
+
         # left inverses by QR agree with the pseudo-inverse (no iterative SVD: LAPACK's
         # gesdd occasionally fails to converge, which broke E₆ and E₇ F-symbols)
         rng = Random.Xoshiro(7)

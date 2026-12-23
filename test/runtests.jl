@@ -13,4 +13,5 @@ using Kiwi
     include("test_classical_branching.jl")
     include("test_recoupling.jl")
     include("test_tensorkit.jl")
+    include("test_invariant_tensors.jl")
 end

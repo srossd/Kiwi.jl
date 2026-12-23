@@ -169,19 +169,99 @@ fsymbol(a, a, a, a, a, a; T = P, normalized = false).F[1, 1, 1, 1]
 
 ## TensorKit
 
-After `using TensorKitSectors` (or TensorKit), `tensorkit_sector(g)` is a sector type
-whose topological data are Kiwi's, so tensors with the symmetry of any compact
-simple Lie group can be used in TensorKit:
+[TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) contracts tensors with a symmetry, using
+only N-, F- and R-symbols.  Kiwi supplies these for any compact simple Lie algebra, u(1) factors
+and products, together with constructors for the invariant tensors themselves.  Any
+contraction of group invariants can then be computed: 9j and higher symbols, colour factors, or
+diagrams with open legs.  The functions below become available after `using TensorKit`.
+
+Both packages export the names `Irrep`, `SU`, `U1Irrep`, `Rep`, `⊗`, `⊠`, `⊕`, `×` and a few
+others.  Say which ones you want:
 
 ```julia
-using Kiwi, TensorKitSectors
-I = tensorkit_sector(Kiwi.SU(3))
-s = tensorkit_sector(Irrep(Kiwi.SU(3), 1, 1))
+using Kiwi, TensorKit
+using Kiwi: Irrep, SU
+using TensorKit: ⊗, ⊠        # these also work on Kiwi's irreps
+```
+
+### 9j symbols and general diagrams
+
+[`ninej`](@ref) returns the unitary 9j recoupling coefficient, with one index per vertex for the
+multiplicity labels:
+
+```julia
+o = Irrep(SU(3), 1, 1)
+size(ninej(o, o, o, o, o, o, o, o, o))       # (2, 2, 2, 2, 2, 2)
+```
+
+For ``\mathfrak{su}(2)`` it equals
+``\sqrt{(2j_{12}+1)(2j_{34}+1)(2j_{13}+1)(2j_{24}+1)}`` times Wigner's 9j symbol.
+
+[`contract_diagram`](@ref) evaluates any network of invariants.  List the vertices by their
+edge labels, and give the irrep of each edge:
+
+```julia
+# tetrahedron, one multiplicity index per vertex
+contract_diagram([(1, 2, 3), (1, 5, 6), (2, 6, 4), (3, 4, 5)], Dict(i => o for i in 1:6))
+
+# self-energy: edges that appear once are open legs, `=> μ` picks a multiplicity channel
+q, qb = Irrep(SU(3), 1, 0), Irrep(SU(3), 0, 1)
+contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b = qb))
+```
+
+An edge carries its irrep at the end listed first and the conjugate irrep at the other.
+Vertices are normalized 3j symbols, or any invariant tensor passed as `labels => tensor`.
+
+### Invariant tensors
+
+These return TensorKit `TensorMap`s, for use with `@tensor`:
+
+| function | tensor | as an array |
+|---|---|---|
+| [`fusion_vertex`](@ref)`(a, b, c, μ)` | ``V_a ⊗ V_b ← V_c`` | `fusion_tensor(a, b, c)[:, :, :, μ]` |
+| [`invariant_vertex`](@ref)`(a, b, c, μ)` | ``V_a ⊗ V_b ⊗ V_c ← 1`` | `threej(a, b, c)[:, :, :, μ]` |
+| [`cup_tensor`](@ref)`(a)` | ``V_a ⊗ V_{\bar a} ← 1`` | `twoj(a)` |
+| [`generator_tensor`](@ref)`(r)` | ``V_r ← V_{adj} ⊗ V_r`` | the generators ``T^a`` |
+| [`f_tensor`](@ref)`(g)`, [`d_tensor`](@ref)`(g)` | ``V_{adj} ← V_{adj} ⊗ V_{adj}`` | ``i f^{abc}``, ``d^{abc}`` |
+
+The generators are normalized as usual, ``T^a T^a = C_2`` and ``\operatorname{tr} T^a T^b = I_2 δ^{ab}``,
+in Kiwi's weight basis of the adjoint:
+
+```julia
+t, f = generator_tensor(q), f_tensor(SU(3))
+@tensor t[w; a u] * t[u; b v] * conj(f[c; a b]) * conj(t[w; c v])      # 6 = h^∨ I₂ dim(adj)/2
+```
+
+TensorKit distinguishes the dual space ``V_a'`` from ``V_{\bar a}``.  To contract a leg in ``a`` with a
+leg in ``\bar a``, insert the cup: `s[… i …] * conj(cup_tensor(a)[i j]) * t[… j …]`.
+`contract_diagram` does this by itself.
+
+### Scalar types and limits
+
+* Every function takes `T = BigFloat`, which must be the same for all tensors of a contraction:
+  a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  Closed diagrams and
+  `@tensor` contractions work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or
+  more legs on one side to plain arrays.
+* Kiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
+  the first `BigFloat` computation, not in between.
+* TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are not supported.
+* The first contraction for a given algebra takes tens of seconds to compile.
+* In your own `@tensor` expressions the contraction order matters: avoid outer products and keep
+  few legs open.  `ninej` and `contract_diagram` choose a good order.
+
+### Sectors
+
+[`tensorkit_sector`](@ref) and [`tensorkit_space`](@ref) give the sector type, sectors and spaces
+underneath, for tensors that are not built from single invariants:
+
+```julia
+tensorkit_sector(ProductAlgebra(SU(3), U1(:Y)))        # a ProductSector type
+s = tensorkit_sector(Irrep(SU(3), 1, 1))
 Fsymbol(s, s, s, s, s, s)
 ```
 
-Kiwi's sectors pass TensorKitSectors' own test suite: pentagon, hexagon, triangle,
-unitarity, and the fusion-tensor/F-symbol consistency of the A, B and
+These sectors only need TensorKitSectors, and pass its test suite: pentagon, hexagon,
+triangle, unitarity, and the fusion-tensor/F-symbol consistency of the A, B and
 Frobenius–Schur data.
 
 ## Performance and accuracy

@@ -339,9 +339,19 @@ end
     _nullspace(A) -> Matrix
 
 Basis of the right null space of `A` (columns).  Exact fields: the standard basis
-attached to the reduced row echelon form.  Floats: from the SVD.
+attached to the reduced row echelon form.  Floats: orthonormal, from the SVD, or from a
+pivoted QR of `Aᵀ` for types without a LAPACK SVD (`BigFloat`).
 """
 function _nullspace(A::AbstractMatrix{T}) where {T <: AbstractFloat}
+    m, n = size(A)
+    (m == 0 || n == 0) && return Matrix{T}(I, n, n)
+    F = qr(Matrix{T}(transpose(A)), ColumnNorm())
+    d = abs.(diag(F.R))
+    tol = _tol(T) * max(1, maximum(d))
+    r = count(>(tol), d)
+    return (F.Q * Matrix{T}(I, n, n))[:, (r + 1):n]
+end
+function _nullspace(A::AbstractMatrix{T}) where {T <: Union{Float32, Float64}}
     m, n = size(A)
     (m == 0 || n == 0) && return Matrix{T}(I, n, n)
     F = _svd(Matrix(A); full = true)

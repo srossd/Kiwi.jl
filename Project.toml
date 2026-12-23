@@ -11,24 +11,28 @@ Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [weakdeps]
+TensorKit = "07d1fe3e-3e46-537d-9eac-e9e13d0d4cec"
 TensorKitSectors = "13a9c161-d5da-41f0-bcbd-e1a08ae0647f"
 
 [extensions]
+KiwiTensorKitExt = "TensorKit"
 KiwiTensorKitSectorsExt = "TensorKitSectors"
 
 [compat]
 PrecompileTools = "1"
 SHA = "0.7.0"
 Serialization = "1.11.0"
+TensorKit = "0.17"
 TensorKitSectors = "0.3"
 julia = "1.9"
 
 [extras]
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+TensorKit = "07d1fe3e-3e46-537d-9eac-e9e13d0d4cec"
 TensorKitSectors = "13a9c161-d5da-41f0-bcbd-e1a08ae0647f"
 TensorOperations = "6aa20fa7-93e2-5fca-9bc0-fbd0db3c71a2"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestExtras = "5ed8adda-3752-4e41-b88a-e8b09835ee3a"
 
 [targets]
-test = ["Random", "TensorKitSectors", "TensorOperations", "Test", "TestExtras"]
+test = ["Random", "TensorKit", "TensorKitSectors", "TensorOperations", "Test", "TestExtras"]
