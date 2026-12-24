@@ -122,10 +122,11 @@ is_palindromic(numerator(h))
 - `:ring` (the default) is Newton's recursion in the representation ring.  It computes
   the full representations, but handles each irrep only once instead of all its weights.
 - `:torus` (only for `hilbert_series`) expands the Molien–Weyl integrand on the weights.  It is
-  faster for small rank and high degree.  For the cubic of su(3) up to degree 60, it is several times
-  faster than `:ring`.  From rank 3 on, `:ring` is usually faster, unless the degree is high.
+  faster for small rank and high degree, by one to two orders of magnitude for binary forms (su(2)), and several times
+  at rank 2.  From rank 3 on, `:ring` is usually faster, unless the degree is high.  It is also the
+  independent check of the other two, which both rely on Adams operations.
 - `:pieces` multiplies the symmetric and exterior powers of the generators.  It is slower,
-  and serves as an independent check.
+  and checks `:ring` against `plethysm`.
 
 ## See Also
 

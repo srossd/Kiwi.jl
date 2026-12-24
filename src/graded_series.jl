@@ -68,7 +68,7 @@ function _graded_series(coeffs::Dict{_Exponent{K}}, bound::Int, names::NTuple{K,
         n <= bound && !_is_zero_coefficient(c)
     end
     C = G isa LieAlgebra ? Rep : G isa ProductAlgebra ? ProductRep :
-        all(c -> typemin(Int) <= c <= typemax(Int), values(kept)) ? Int : BigInt
+        _narrow_type(values(kept))
     return GradedSeries{K, C}(Dict{_Exponent{K}, C}(kept), bound, names, w, G)
 end
 
@@ -146,7 +146,6 @@ Base.getindex(s::GradedSeries, d::Integer...) = s[d]
 Base.:(==)(a::GradedSeries{K}, b::GradedSeries{K}) where {K} =
     a.bound == b.bound && a.gradings == b.gradings && a.degree_weights == b.degree_weights &&
     a.algebra == b.algebra && a.coefficients == b.coefficients
-Base.:(==)(::GradedSeries, ::GradedSeries) = false
 Base.hash(s::GradedSeries, h::UInt) =
     hash((:GradedSeries, s.bound, s.gradings, s.degree_weights, s.algebra, s.coefficients), h)
 
@@ -158,37 +157,18 @@ function _check_compatible(a::GradedSeries, b::GradedSeries)
         error("The coefficients are representations of different algebras, $(a.algebra) and $(b.algebra)")
 end
 
-# An integer n stands for n copies of the trivial representation
-_promote_coefficient(::Nothing, c) = c
-_promote_coefficient(G, c) = c
-_promote_coefficient(G::Union{LieAlgebra, ProductAlgebra}, n::Integer) = _scale(n, _one_coefficient(G))
-
-# arithmetic that widens to BigInt rather than overflowing
-_widen(X::Rep) = Rep(X.algebra, Dict{Irrep, BigInt}(X.components))
-_narrow_rep(X::Rep) = _dict_to_rep(X.algebra, Dict{Vector{Int}, BigInt}(r.dynkin_labels => m for (r, m) in X.components))
-_scale(n::Integer, c::Integer) = big(n) * c
-_scale(n::Integer, X::Rep) = _narrow_rep(Rep(X.algebra, Dict{Irrep, BigInt}(r => big(n) * m for (r, m) in X.components)))
-_scale(n::Integer, X::ProductRep) = n * X
-_add(a::Integer, b::Integer) = big(a) + b
-_add(a::Rep, b::Rep) = _narrow_rep(_widen(a) + b)
-_add(a::ProductRep, b::ProductRep) = a + b
-_multiply(a::Integer, b) = _scale(a, b)
-_multiply(a, b::Integer) = _scale(b, a)
-_multiply(a::Integer, b::Integer) = big(a) * b
-_multiply(a::ProductRep, b::ProductRep) = tensor_product(a, b)
-_total_size(X::Rep) = sum((abs(big(m)) * dimension(r) for (r, m) in X.components); init = big(0))
-_multiply(a::Rep, b::Rep) =
-    _total_size(a) * _total_size(b) < big(2)^62 ? tensor_product(a, b) : tensor_product(_widen(a), _widen(b))
+# Integers are widened before arithmetic; Rep and ProductRep do so themselves.  An integer n
+# stands for n copies of the trivial representation.
+_wide(c::Integer) = big(c)
+_wide(X) = X
+_times(a, b) = _wide(a) * _wide(b)
+_times(a::Union{Rep, ProductRep}, b::Union{Rep, ProductRep}) = tensor_product(a, b)
 
 function Base.:+(a::GradedSeries{K}, b::GradedSeries{K}) where {K}
     _check_compatible(a, b)
     G = something(a.algebra, b.algebra, Some(nothing))
-    out = Dict{_Exponent{K}, Any}(d => _promote_coefficient(G, c) for (d, c) in a.coefficients)
-    for (d, c) in b.coefficients
-        x = _promote_coefficient(G, c)
-        out[d] = haskey(out, d) ? _add(out[d], x) : x
-    end
-    return _like(a, out, G; bound = min(a.bound, b.bound))
+    terms(s) = Dict{_Exponent{K}, Any}(d => s.algebra === G ? _wide(c) : c * _one_coefficient(G) for (d, c) in s.coefficients)
+    return _like(a, mergewith(+, terms(a), terms(b)), G; bound = min(a.bound, b.bound))
 end
 
 function Base.:*(a::GradedSeries{K}, b::GradedSeries{K}) where {K}
@@ -200,14 +180,14 @@ function Base.:*(a::GradedSeries{K}, b::GradedSeries{K}) where {K}
     for (d1, c1) in a.coefficients, (d2, c2) in b.coefficients
         deg(d1) + deg(d2) <= N || continue
         d = d1 .+ d2
-        x = _multiply(c1, c2)
-        out[d] = haskey(out, d) ? _add(out[d], x) : x
+        x = _times(c1, c2)
+        out[d] = haskey(out, d) ? out[d] + x : x
     end
     return _like(a, out, G; bound = N)
 end
 
 Base.:*(n::Integer, s::GradedSeries{K}) where {K} =
-    _like(s, Dict{_Exponent{K}, Any}(d => _scale(n, c) for (d, c) in s.coefficients))
+    _like(s, Dict{_Exponent{K}, Any}(d => _times(n, c) for (d, c) in s.coefficients))
 Base.:*(s::GradedSeries, n::Integer) = n * s
 Base.:-(s::GradedSeries) = -1 * s
 Base.:-(a::GradedSeries, b::GradedSeries) = a + (-b)

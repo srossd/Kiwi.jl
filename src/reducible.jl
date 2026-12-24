@@ -59,30 +59,21 @@ Base.:(==)(rep1::Rep, rep2::Rep) =
     rep1.algebra == rep2.algebra && _nonzero_components(rep1) == _nonzero_components(rep2)
 Base.hash(rep::Rep, h::UInt) = hash((:Rep, rep.algebra, _nonzero_components(rep)), h)
 
+# build from a dictionary of any integer type, dropping zeros and narrowing to Int when possible
+_rep(g::LieAlgebra, d::Dict{Irrep, <:Integer}) =
+    Rep(g, Dict{Irrep, _narrow_type(values(d))}(p for p in d if !iszero(p.second)))
+
+_narrow_type(v) = all(c -> typemin(Int) <= c <= typemax(Int), v) ? Int : BigInt
+
 # Addition of representations
 function Base.:+(rep1::Rep, rep2::Rep)
     @assert rep1.algebra == rep2.algebra "Representations must be from the same algebra"
-    
-    T = promote_type(valtype(rep1.components), valtype(rep2.components))
-    components = Dict{Irrep, T}(rep1.components)
-    for (irrep, mult) in rep2.components
-        if haskey(components, irrep)
-            components[irrep] += mult
-        else
-            components[irrep] = mult
-        end
-    end
-    
-    return Rep(rep1.algebra, components)
+    return _rep(rep1.algebra, mergewith(+, Dict{Irrep, BigInt}(rep1.components), rep2.components))
 end
 
 # Scalar multiplication
-function Base.:*(n::Int, rep::Rep)
-    components = Dict(irrep => n * mult for (irrep, mult) in rep.components)
-    return Rep(rep.algebra, components)
-end
-
-Base.:*(rep::Rep, n::Int) = n * rep
+Base.:*(n::Integer, rep::Rep) = _rep(rep.algebra, Dict{Irrep, BigInt}(r => big(n) * m for (r, m) in rep.components))
+Base.:*(rep::Rep, n::Integer) = n * rep
 
 # Get irreps with their multiplicities
 function irreps(rep::Rep)
@@ -101,7 +92,7 @@ Compute the dimension of a (possibly reducible) representation.
 This is the sum of dimensions of all component irreps, weighted by their multiplicities.
 """
 function dimension(rep::Rep)
-    return sum((dimension(irrep) * mult for (irrep, mult) in rep.components); init = 0)
+    return _narrow(sum((big(dimension(irrep)) * mult for (irrep, mult) in rep.components); init = big(0)))
 end
 
 """
@@ -164,15 +155,19 @@ function tensor_product(rep1::Rep, rep2::Rep)
 
     # Expand the character of the smaller side once, then apply Klimyk's formula
     # to every irrep of the other side.
-    if dimension(rep1) < dimension(rep2)
+    size1, size2 = _absolute_dimension(rep1), _absolute_dimension(rep2)
+    if size1 < size2
         rep1, rep2 = rep2, rep1
     end
-    W, M = _rep_full_character(rep2)
-    T = promote_type(valtype(rep1.components), valtype(rep2.components))
+    T = _int_type_for(size1 * size2)
+    W, M = _rep_full_character(Rep(g, Dict{Irrep, T}(rep2.components)))
     X = Dict{Vector{Int}, T}(irrep.dynkin_labels => mult for (irrep, mult) in rep1.components)
     out = _virtual_times_character(ad, X, W, M)
     return _dict_to_rep(g, out)
 end
+
+# Bounds the coefficients of the character, also for a virtual representation
+_absolute_dimension(rep::Rep) = sum((big(dimension(r)) * abs(m) for (r, m) in rep.components); init = big(0))
 
 # All weights (merged) of a possibly reducible / virtual representation
 function _rep_full_character(rep::Rep)

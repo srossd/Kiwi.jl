@@ -7,9 +7,11 @@ computed in one of three ways:
 * `:ring`: Newton's recursion in the representation ring.  Representations are
   dictionaries from (encoded) highest weights to multiplicities, and each step is a
   Racah–Speiser product with an Adams operation of the generators.
-* `:pieces`: products of the symmetric and exterior powers given by [`plethysm`](@ref).
+* `:pieces`: products of the symmetric and exterior powers given by [`plethysm`](@ref),
+  which uses the same kind of recursion, one power at a time.
 * `:torus`: expansion on the weights, with only the wanted multiplicities extracted
-  at the end (Molien–Weyl).  Only for [`hilbert_series`](@ref).
+  at the end (Molien–Weyl).  Only for [`hilbert_series`](@ref).  This is the one method that
+  involves neither Adams operations nor Racah–Speiser products with the generators.
 """
 
 # ---------------------------------------------------------------------------
@@ -22,11 +24,11 @@ computed in one of three ways:
 Encoding of the weights of `G` as integer vectors, uniformly for simple and product
 algebras: the Dynkin labels of the simple factors, and for each u(1) the coefficients
 of its charge with respect to 1 and to every symbol, multiplied by a common
-denominator.  `u1irreps` are the charges that have to be representable (integer
+denominator.  With `G = nothing`, for integers, the only weight is the empty vector.  `u1irreps` are the charges that have to be representable (integer
 combinations of them then are, too).
 """
 struct _RepRing
-    algebra::Union{LieAlgebra, ProductAlgebra}
+    algebra::Union{Nothing, LieAlgebra, ProductAlgebra}
     factors::Vector{Any}
     ranges::Vector{UnitRange{Int}}
     blocks::Vector{Tuple{UnitRange{Int}, AlgebraData}}    # the simple factors
@@ -35,6 +37,7 @@ struct _RepRing
     symbols::Vector{Symbol}
 end
 
+_factor_list(::Nothing) = Any[]
 _factor_list(g::LieAlgebra) = Any[g]
 _factor_list(G::ProductAlgebra) = Any[G.factors...]
 _factor_irreps(r::Irrep) = (r,)
@@ -92,15 +95,22 @@ function _decode_factor(ring::_RepRing, i::Int, v::Vector{Int})
     return U1Irrep(f, AffineCharge(q[1], (s => c for (s, c) in zip(ring.symbols, @view q[2:end]))...))
 end
 
-function _decode(ring::_RepRing, d::Dict{Vector{Int}, <:Integer})
+const _VirtualRep{T} = Dict{Vector{Int}, T}      # encoded highest weight => multiplicity
+
+_encode_rep(ring::_RepRing, n::Integer, ::Type{T}) where {T} = _VirtualRep{T}(Int[] => T(n))
+_encode_rep(ring::_RepRing, X, ::Type{T}) where {T} =
+    _VirtualRep{T}(_encode(ring, _factor_irreps(R)) => T(m) for (R, m) in X.components if !iszero(m))
+
+function _decode(ring::_RepRing, d::_VirtualRep)
     G = ring.algebra
+    G === nothing && return get(d, Int[], 0)
     G isa LieAlgebra && return _dict_to_rep(G, d)
     return _product_rep(G, Dict{ProductIrrep, BigInt}(
         ProductIrrep(G, Tuple(_decode_factor(ring, i, v) for i in eachindex(ring.factors))) => m for (v, m) in d))
 end
 
 # All weights of the irrep with encoded highest weight `v`, added into `out` with coefficient `c`
-function _add_character!(out::Dict{Vector{Int}, T}, ring::_RepRing, v::Vector{Int}, c) where {T}
+function _add_character!(out::_VirtualRep{T}, ring::_RepRing, v::Vector{Int}, c) where {T}
     parts = [zip(_full_character(ad.algebra, v[rg])...) for (rg, ad) in ring.blocks]
     for combo in Iterators.product(parts...)
         w = copy(v)
@@ -114,7 +124,8 @@ function _add_character!(out::Dict{Vector{Int}, T}, ring::_RepRing, v::Vector{In
     return out
 end
 
-function _weights(ring::_RepRing, X::Dict{Vector{Int}, T}) where {T}
+# Weights and multiplicities of a virtual representation
+function _weights(ring::_RepRing, X::_VirtualRep{T}) where {T}
     d = Dict{Vector{Int}, T}()
     for (v, c) in X
         _add_character!(d, ring, v, c)
@@ -126,11 +137,10 @@ end
 """
     _add_product!(out, ring, X, coeff, W, M; scale = 1)
 
-Add `coeff · X ⊗ ψ^scale(Y)` to `out`, where `X` is a virtual representation (encoded
-highest weight ⇒ multiplicity) and `Y` has weights `W` with multiplicities `M`: the
+Add `coeff · X ⊗ ψ^scale(Y)` to `out`, where `X` is a virtual representation and `Y` has weights `W` with multiplicities `M`: the
 analogue of [`_virtual_times_character`](@ref) for products of algebras.
 """
-function _add_product!(out::Dict{Vector{Int}, T}, ring::_RepRing, X::Dict{Vector{Int}, T}, coeff::Integer,
+function _add_product!(out::_VirtualRep{T}, ring::_RepRing, X::_VirtualRep{T}, coeff::Integer,
                        W::Vector{Vector{Int}}, M::Vector{T}; scale::Int = 1) where {T}
     buf = zeros(Int, ring.n)
     @inbounds for (ν, c) in X
@@ -162,15 +172,9 @@ function _add_product!(out::Dict{Vector{Int}, T}, ring::_RepRing, X::Dict{Vector
 end
 
 # divide by n, dropping zeros
-function _divide_exactly(X::Dict{Vector{Int}, T}, n::Int) where {T}
-    out = Dict{Vector{Int}, T}()
-    for (v, c) in X
-        iszero(c) && continue
-        q, r = divrem(c, n)
-        iszero(r) || error("Non-integer multiplicity in a plethystic recursion (internal error)")
-        out[v] = q
-    end
-    return out
+function _divide_exactly(X::_VirtualRep{T}, n::Int) where {T}
+    all(c -> iszero(rem(c, n)), values(X)) || error("Non-integer multiplicity in a plethystic recursion (internal error)")
+    return _VirtualRep{T}(v => div(c, n) for (v, c) in X if !iszero(c))
 end
 
 # ---------------------------------------------------------------------------
@@ -235,22 +239,14 @@ _parse_generators(X::ProductRep; grading, degree_weights = nothing) =
     _parse_generators(graded_generators(X; grading); grading, degree_weights)
 _parse_generators(R::ProductIrrep; kwargs...) = _parse_generators(ProductRep(R); kwargs...)
 
-# The algebra or irrep made of the given factors; a single simple factor is not wrapped
-_combine_algebras(fs) = length(fs) == 1 && fs[1] isa LieAlgebra ? fs[1] : ProductAlgebra(Tuple(fs))
-_combine_irreps(rs) = length(rs) == 1 && rs[1] isa Irrep ? rs[1] : ProductIrrep(rs...)
-
-function _collect_irreps(G, pairs)
-    G isa LieAlgebra &&
-        return _dict_to_rep(G, _sum_pairs(Vector{Int}, (r.dynkin_labels => m for (r, m) in pairs)))
-    return _product_rep(G, _sum_pairs(ProductIrrep, pairs))
-end
-function _sum_pairs(::Type{V}, pairs) where {V}
-    d = Dict{V, BigInt}()
-    for (k, m) in pairs
-        d[k] = get(d, k, big(0)) + m
-    end
-    return d
-end
+# The algebra, irrep or representation made of the given factors.  A single simple factor is
+# not wrapped, and without factors the representations are integers.
+_combine_algebras(fs) = isempty(fs) ? nothing : length(fs) == 1 && fs[1] isa LieAlgebra ? fs[1] : ProductAlgebra(Tuple(fs))
+_combine_irreps(rs) = isempty(rs) ? nothing : length(rs) == 1 && rs[1] isa Irrep ? rs[1] : ProductIrrep(rs...)
+# `pairs`: distinct irreps with multiplicities
+_combine_rep(::Nothing, pairs) = isempty(pairs) ? 0 : only(pairs).second
+_combine_rep(g::LieAlgebra, pairs) = _rep(g, Dict{Irrep, BigInt}(pairs))
+_combine_rep(G::ProductAlgebra, pairs) = _product_rep(G, Dict{ProductIrrep, BigInt}(pairs))
 
 """
     graded_generators(X::ProductRep; grading, statistic = :boson)
@@ -288,11 +284,11 @@ function graded_generators(X::ProductRep; grading, statistic::Symbol = :boson)
         end
         push!(get!(() -> Pair[], parts, d), _combine_irreps([R.factors[i] for i in rest]) => m)
     end
-    return [(_collect_irreps(G, parts[d]) => d, statistic) for d in sort!(collect(keys(parts)))]
+    return [(_combine_rep(G, parts[d]) => d, statistic) for d in sort!(collect(keys(parts)))]
 end
 graded_generators(R::ProductIrrep; kwargs...) = graded_generators(ProductRep(R); kwargs...)
 
-_u1_irreps(X::Rep) = U1Irrep[]
+_u1_irreps(::Union{Integer, Rep}) = U1Irrep[]
 _u1_irreps(X::ProductRep) = U1Irrep[r for R in keys(X.components) for r in R.factors if r isa U1Irrep]
 _u1_irreps(gens::_Generators) = reduce(vcat, (_u1_irreps(g.rep) for g in gens.list))
 
@@ -302,8 +298,8 @@ function _generator_weights(ring::_RepRing, gens::_Generators{K}, ::Type{T}) whe
     out = Dict{Tuple{_Exponent{K}, Int, Bool}, Dict{Vector{Int}, T}}()
     for g in gens.list
         d = get!(() -> Dict{Vector{Int}, T}(), out, (g.degree, g.total, g.fermionic))
-        for (R, m) in g.rep.components
-            iszero(m) || _add_character!(d, ring, _encode(ring, _factor_irreps(R)), m)
+        for (v, m) in _encode_rep(ring, g.rep, T)
+            _add_character!(d, ring, v, m)
         end
     end
     return out
@@ -359,7 +355,8 @@ negative degree.  In the second example above it is therefore the power of `t`.
 - `:ring` uses Newton's recursion `n hₙ = Σₖ (±1)^{k+1} ψᵏ(V) hₙ₋ₖ` in the representation
   ring, where generators of degree `d` enter with weight `d`.
 - `:pieces` multiplies the symmetric and antisymmetric powers of the generators, computed
-  with [`plethysm`](@ref).  It is slower and serves as a check.
+  with [`plethysm`](@ref).  It is slower and serves as a check.  (`plethysm` itself uses
+  Adams operations; for a check without them, see `method = :torus` of [`hilbert_series`](@ref).)
 """
 function plethystic_exp(gens; up_to::Integer, method::Symbol = :ring, kwargs...)
     P = _parse_generators(gens; kwargs...)
@@ -375,7 +372,7 @@ function _pexp_ring(gens::_Generators{K}, N::Int) where {K}
     T = _int_type_for(4 * max(N, 1) * _dimension_bound(gens, N))
     V = [(d, e, fermionic, collect(keys(ws)), collect(values(ws)))
          for ((d, e, fermionic), ws) in _generator_weights(ring, gens, T)]
-    X = Dict{Vector{Int}, T}
+    X = _VirtualRep{T}
     # levels[n + 1]: the pieces of total degree n.  With D = Σ wᵢ tᵢ∂ᵢ, the recursion is
     # D PE = PE · Σ_V Σ_k (±1)^{k+1} e_V ψᵏ(V) t^{k d_V}.
     levels = [Dict{_Exponent{K}, X}(ntuple(_ -> 0, K) => X(zeros(Int, ring.n) => one(T)))]
@@ -397,12 +394,8 @@ end
 function _pexp_pieces(gens::_Generators{K}, N::Int) where {K}
     series(coeffs) = _graded_series(coeffs, N, gens.gradings, gens.degree_weights, gens.algebra)
     out = series(Dict{_Exponent{K}, Any}(ntuple(_ -> 0, K) => _one_coefficient(gens.algebra)))
-    powers = Dict{Any, Any}()
     for g in gens.list
-        power(k) = get!(powers, (g.rep, k, g.fermionic)) do
-            k == 0 && return _one_coefficient(gens.algebra)
-            plethysm(g.rep, SymmetricIrrep(g.fermionic ? fill(1, k) : [k]))
-        end
+        power(k) = plethysm(g.rep, SymmetricIrrep(g.fermionic ? fill(1, k) : [k]))
         out = out * series(Dict{_Exponent{K}, Any}(k .* g.degree => power(k) for k in 0:div(N, g.total)))
     end
     return out
@@ -448,16 +441,16 @@ end
 function _project(s::GradedSeries{K}, idx::Vector{Int}, target) where {K}
     fs = _factor_list(s.algebra)
     rest = setdiff(eachindex(fs), idx)
-    G = isempty(rest) ? nothing : _combine_algebras(fs[rest])
+    G = _combine_algebras(fs[rest])
     out = Dict{_Exponent{K}, Any}()
     for (d, X) in s.coefficients
         parts = Pair[]
         for (R, m) in X.components
             rs = _factor_irreps(R)
             all(rs[i] == t for (i, t) in zip(idx, target)) || continue
-            push!(parts, (G === nothing ? nothing : _combine_irreps([rs[i] for i in rest])) => m)
+            push!(parts, _combine_irreps([rs[i] for i in rest]) => m)
         end
-        out[d] = G === nothing ? sum((big(p.second) for p in parts); init = big(0)) : _collect_irreps(G, parts)
+        out[d] = _combine_rep(G, parts)
     end
     return _like(s, out, G)
 end
@@ -508,6 +501,8 @@ hilbert_series([adjoint_irrep(SU(3)) => 1]; up_to = 6, covariant = adjoint_irrep
   the terms that can no longer contribute.  It never builds the full representations,
   which pays off for algebras of small rank and high degrees.  The Weyl
   denominator has as many terms as the Weyl group, so `:ring` is better at high rank.
+  The generators enter only through their weights, so it is also an independent check of
+  the other two methods.
 """
 function hilbert_series(gens; up_to::Integer, over = :all, covariant = nothing, method::Symbol = :ring, kwargs...)
     method in (:ring, :pieces, :torus) || error("Unknown method $method (use :ring, :pieces or :torus)")
@@ -580,107 +575,89 @@ function _hilbert_torus(gens::_Generators{K}, N::Int, idx::Vector{Int}, target) 
                for ((d, e, fermionic), ws) in _generator_weights(ring, gens, T) for (w, m) in ws]
     r = length(inner)
     n = r + length(outer) + K
+    # exponents x satisfy |xⱼ| ≤ Bⱼ, and are packed into one integer Σ xⱼ Rⱼ
     B = [maximum((div(N * abs(v[j]), e, RoundUp) for (v, e, _, _) in factors); init = 0) for j in 1:n]
-    # exponents x with |xⱼ| ≤ Bⱼ are packed into one integer Σ xⱼ Rⱼ
-    R = cumprod(vcat(big(1), 2 .* big.(B) .+ 1))
-    I = _int_type_for(4 * R[end])
-    levels = _expand_weights(factors[_elimination_order(first.(factors), r)], N,
-                             I.(B), I.(R[1:n]), T, _target_box(first.(targets), r))
+    I = _int_type_for(4 * prod(2 .* big.(B) .+ 1))
+    levels = _expand_weights(factors[_elimination_order(first.(factors), r)], N, I.(B), T,
+                             [extrema(t[j] for (t, _) in targets) for j in 1:r])
 
-    # Extract the wanted multiplicities.  What is left is a character of the other factors.
-    pack(x) = all(abs(x[j]) <= B[j] for j in 1:r) ? sum(I(x[j]) * I(R[j]) for j in 1:r; init = zero(I)) : nothing
-    signs = Dict{I, BigInt}()
-    for (x, s) in targets
-        k = pack(x)
-        k === nothing || (signs[k] = get(signs, k, big(0)) + s)
-    end
-    G = isempty(rest) ? nothing : _combine_algebras(ring.factors[rest])
-    outer_ring = G === nothing ? nothing : _rep_ring(G, ring.denominator, ring.symbols)
-    period, half = I(R[r + 1]), I(div(R[r + 1] - 1, 2))
-    tails = Dict{_Exponent{K}, Dict{Vector{Int}, BigInt}}()
+    # What is left after extracting the wanted multiplicities is a character of the other factors
+    signs = Dict(targets)
+    tails = Dict{_Exponent{K}, _VirtualRep{BigInt}}()
     for level in levels, (key, c) in level
-        q, low = fldmod(key + half, period)
-        s = get(signs, low - half, nothing)
-        s === nothing && continue
-        y = Vector{Int}(undef, n - r)
-        for j in 1:(n - r)
-            b = B[r + j]
-            q, x = fldmod(q + b, I(2b + 1))
-            y[j] = Int(x) - b
-        end
-        d = ntuple(i -> y[n - r - K + i], K)
-        X = get!(() -> Dict{Vector{Int}, BigInt}(), tails, d)
-        w = y[1:(n - r - K)]
+        x = _unpack(key, B)
+        s = get(signs, x[1:r], 0)
+        s == 0 && continue
+        X = get!(() -> _VirtualRep{BigInt}(), tails, Tuple(x[(n - K + 1):n]))
+        w = x[(r + 1):(n - K)]
         X[w] = get(X, w, big(0)) + s * c
     end
+    outer_ring = _rep_ring(_combine_algebras(ring.factors[rest]), ring.denominator, ring.symbols)
+    one_ = _VirtualRep{BigInt}(zeros(Int, outer_ring.n) => 1)
     coeffs = Dict{_Exponent{K}, Any}()
     for (d, X) in tails
-        if G === nothing
-            coeffs[d] = X[Int[]]
-        else
-            # Racah–Speiser: a character times the trivial representation
-            one_ = Dict(zeros(Int, outer_ring.n) => big(1))
-            x = _add_product!(Dict{Vector{Int}, BigInt}(), outer_ring, one_, 1, collect(keys(X)), collect(values(X)))
-            coeffs[d] = _decode(outer_ring, x)
-        end
+        # Racah–Speiser: a character times the trivial representation
+        x = _add_product!(_VirtualRep{BigInt}(), outer_ring, one_, 1, collect(keys(X)), collect(values(X)))
+        coeffs[d] = _decode(outer_ring, x)
     end
-    return _graded_series(coeffs, N, gens.gradings, gens.degree_weights, G)
+    return _graded_series(coeffs, N, gens.gradings, gens.degree_weights, outer_ring.algebra)
 end
 
-_target_box(ts, r::Int) = [(minimum(t[j] for t in ts), maximum(t[j] for t in ts)) for j in 1:r]
-
 """
-    _expand_weights(factors, N, B, R, T, box) -> Vector{Dict}
+    _expand_weights(factors, N, B, T, box) -> Vector{Dict}
 
 Expand `∏ (1 - x^v s^e)^{-m}` (or `(1 + x^v s^e)^m` for a fermion) over the `factors`
-`(v, e, fermionic, m)` up to `s^N`, with the exponents packed in base `R`.  Element `k + 1`
-of the result holds the coefficient of `s^k`.  Terms whose first `length(box)`
-exponents can no longer end up inside `box` are dropped along the way.
+`(v, e, fermionic, m)` up to `s^N`.  Element `k + 1` of the result holds the coefficient of
+`s^k`, with the exponents packed as `Σⱼ xⱼ ∏_{i<j} (2Bᵢ + 1)`.  Terms whose first
+`length(box)` exponents can no longer end up inside `box` are dropped along the way.
 """
-function _expand_weights(factors, N::Int, B::Vector{I}, R::Vector{I}, ::Type{T}, box) where {I, T}
+function _expand_weights(factors, N::Int, B::Vector{I}, ::Type{T}, box) where {I, T}
     levels = [Dict{I, T}() for _ in 0:N]
     levels[1][zero(I)] = one(T)
+    R = cumprod(vcat(one(I), 2 .* B[1:(end - 1)] .+ one(I)))
     offset = sum(B .* R)
     for (i, (v, e, fermionic, m)) in enumerate(factors)
         step = sum(I.(v) .* R)
-        if !fermionic && m <= 2
-            # multiply by the geometric series, m times
-            for _ in 1:m, k in e:N
-                _add_shifted!(levels[k + 1], levels[k - e + 1], step, one(T))
-            end
-        else
-            c = [T(fermionic ? binomial(big(m), k) : binomial(big(m) + k - 1, k)) for k in 1:div(N, e)]
-            for k in N:-1:e, l in 1:div(k, e)      # sources of lower degree are still unmodified
-                iszero(c[l]) || _add_shifted!(levels[k + 1], levels[k - l * e + 1], l * step, c[l])
-            end
+        # in place: from low to high degree this multiplies by 1/(1 - x^v s^e), and from high to
+        # low by 1 + x^v s^e
+        for _ in 1:m, k in (fermionic ? (N:-1:e) : (e:N))
+            _add_shifted!(levels[k + 1], levels[k - e + 1], step)
         end
-        # a term of degree k can still move by at most (N - k)·v/e in each direction
-        up = [maximum((w[j] // f for (w, f, _, _) in @view factors[(i + 1):end]); init = 0 // 1) for j in eachindex(box)]
-        dn = [minimum((w[j] // f for (w, f, _, _) in @view factors[(i + 1):end]); init = 0 // 1) for j in eachindex(box)]
+        # a term of degree k can still move by at most (N - k)·w/f in each direction
+        rates(j) = (w[j] // f for (w, f, _, _) in @view factors[(i + 1):end])
+        up = [maximum(rates(j); init = 0 // 1) for j in eachindex(box)]
+        down = [minimum(rates(j); init = 0 // 1) for j in eachindex(box)]
         for k in 0:N
-            lo = [I(clamp(box[j][1] - floor(Int, (N - k) * up[j]), -B[j], B[j] + 1) + B[j]) for j in eachindex(box)]
-            hi = [I(clamp(box[j][2] - ceil(Int, (N - k) * dn[j]), -B[j] - 1, B[j]) + B[j]) for j in eachindex(box)]
-            all(j -> lo[j] <= 0 && hi[j] >= 2 * B[j], eachindex(box)) && continue
+            lo = [box[j][1] - floor(Int, (N - k) * up[j]) + B[j] for j in eachindex(box)]
+            hi = [box[j][2] - ceil(Int, (N - k) * down[j]) + B[j] for j in eachindex(box)]
             filter!(p -> _in_box(p.first + offset, lo, hi, B), levels[k + 1])
         end
     end
     return levels
 end
 
-function _add_shifted!(out::Dict{I, T}, src::Dict{I, T}, step::I, c::T) where {I, T}
+function _add_shifted!(out::Dict{I, T}, src::Dict{I, T}, step::I) where {I, T}
     for (x, a) in src
-        y = x + step
-        out[y] = get(out, y, zero(T)) + c * a
+        out[x + step] = get(out, x + step, zero(T)) + a
     end
-    return out
 end
 
+# whether the leading digits of the packed exponents (shifted by B) are between lo and hi
 @inline function _in_box(key::I, lo::Vector{I}, hi::Vector{I}, B::Vector{I}) where {I}
     @inbounds for j in eachindex(lo)
         key, x = divrem(key, 2 * B[j] + 1)
         lo[j] <= x <= hi[j] || return false
     end
     return true
+end
+
+function _unpack(key, B::Vector{Int})
+    x = similar(B)
+    for (j, b) in enumerate(B)
+        key, digit = fldmod(key + b, 2b + 1)
+        x[j] = Int(digit) - b
+    end
+    return x
 end
 
 # ---------------------------------------------------------------------------
@@ -712,52 +689,43 @@ The logarithm treats every generator as a boson.  Since `1 + t = PE[t - t²]`, a
 generator `V t` shows up as `V t - ψ²(V) t²`.
 """
 function plethystic_log(s::GradedSeries{K}) where {K}
-    w = s.degree_weights
-    origin = ntuple(_ -> 0, K)
+    N, w = s.bound, s.degree_weights
     low = filter(p -> _total_degree(w, p.first) == 0, s.coefficients)
-    low == Dict(origin => _one_coefficient(s.algebra)) ||
+    low == Dict(ntuple(_ -> 0, K) => _one_coefficient(s.algebra)) ||
         error("The plethystic logarithm needs a series that starts with 1 (its only term of total degree 0)")
-    # integer coefficients are multiples of the empty weight
-    ring = s.algebra === nothing ? nothing :
-        _RepRing(s.algebra, reduce(vcat, (_u1_irreps(X) for X in values(s.coefficients))))
-    X = Dict{Vector{Int}, BigInt}
-    enc(c::Integer) = X(Int[] => big(c))
-    enc(c) = X(_encode(ring, _factor_irreps(R)) => big(m) for (R, m) in c.components if !iszero(m))
-    weights(x) = ring === nothing ? (collect(keys(x)), collect(values(x))) : _weights(ring, x)
-    ring_ = ring === nothing ? _RepRing(ProductAlgebra(U1()), Any[], UnitRange{Int}[], Tuple{UnitRange{Int}, AlgebraData}[],
-                                        0, 1, Symbol[]) : ring
-    one_ = X(zeros(Int, ring_.n) => big(1))
-    f = [Dict{_Exponent{K}, X}() for _ in 0:s.bound]
+    ring = _RepRing(s.algebra, reduce(vcat, (_u1_irreps(c) for c in values(s.coefficients))))
+    X = _VirtualRep{BigInt}
+    one_ = X(zeros(Int, ring.n) => 1)
+    f = [Dict{_Exponent{K}, X}() for _ in 0:N]
     for (d, c) in s.coefficients
-        f[_total_degree(w, d) + 1][d] = enc(c)
+        f[_total_degree(w, d) + 1][d] = _encode_rep(ring, c, BigInt)
     end
     # With D = Σ wᵢ tᵢ∂ᵢ and A = D log s:  D s = A s,  and  A_d = Σ_{k | d} |d/k| ψᵏ(g_{d/k})
     # for the plethystic logarithm g.  Both relations are solved degree by degree.
-    A = [Dict{_Exponent{K}, Tuple{Vector{Vector{Int}}, Vector{BigInt}}}() for _ in 0:s.bound]
-    g = Dict{_Exponent{K}, X}()
-    gw = Dict{_Exponent{K}, Tuple{Vector{Vector{Int}}, Vector{BigInt}}}()     # weights of g
-    for n in 1:s.bound
+    A = [Dict{_Exponent{K}, Tuple{Vector{Vector{Int}}, Vector{BigInt}}}() for _ in 0:N]     # weights of A,
+    gw = deepcopy(A)                                                                         # and of g
+    g = Dict{_Exponent{K}, Any}()
+    for n in 1:N
         acc = Dict{_Exponent{K}, X}(d => X(v => n * c for (v, c) in x) for (d, x) in f[n + 1])
         for e in 1:(n - 1), (d1, (W, M)) in A[e + 1], (d2, x) in f[n - e + 1]
-            _add_product!(get!(() -> X(), acc, d1 .+ d2), ring_, x, -1, W, M)
+            _add_product!(get!(() -> X(), acc, d1 .+ d2), ring, x, -1, W, M)
         end
         for (d, x) in acc
-            filter!(p -> !iszero(p.second), x)
-            isempty(x) || (A[n + 1][d] = weights(x))
+            A[n + 1][d] = _weights(ring, x)
         end
-        for k in 2:n, (d, (W, M)) in gw
-            _total_degree(w, d) * k == n || continue
-            _add_product!(get!(() -> X(), acc, k .* d), ring_, one_, -div(n, k), W, M; scale = k)
+        for k in 2:n
+            n % k == 0 || continue
+            for (d, (W, M)) in gw[div(n, k) + 1]
+                _add_product!(get!(() -> X(), acc, k .* d), ring, one_, -div(n, k), W, M; scale = k)
+            end
         end
         for (d, x) in acc
             y = _divide_exactly(x, n)
-            isempty(y) && continue
-            g[d] = y
-            gw[d] = weights(y)
+            g[d] = _decode(ring, y)
+            gw[n + 1][d] = _weights(ring, y)
         end
     end
-    coeffs = Dict{_Exponent{K}, Any}(d => ring === nothing ? x[Int[]] : _decode(ring, x) for (d, x) in g)
-    return _like(s, coeffs)
+    return _like(s, g)
 end
 
 # ---------------------------------------------------------------------------
@@ -783,17 +751,10 @@ struct RationalHilbertSeries{K}
     degree_weights::NTuple{K, Int}
 end
 
-_narrow_values(v) = all(c -> typemin(Int) <= c <= typemax(Int), v) ? Int : BigInt
-
-function Base.numerator(h::RationalHilbertSeries)
-    S = _narrow_values(values(h.numerator))
-    return Dict{keytype(h.numerator), S}(h.numerator)
-end
-function Base.numerator(h::RationalHilbertSeries{1})
-    S = _narrow_values(values(h.numerator))
-    p = maximum(d[1] for d in keys(h.numerator); init = 0)
-    return S[get(h.numerator, (n,), 0) for n in 0:p]
-end
+Base.numerator(h::RationalHilbertSeries{K}) where {K} =
+    Dict{_Exponent{K}, _narrow_type(values(h.numerator))}(h.numerator)
+Base.numerator(h::RationalHilbertSeries{1}) =
+    _narrow_type(values(h.numerator))[get(h.numerator, (n,), 0) for n in 0:maximum(first, keys(h.numerator); init = 0)]
 Base.denominator(h::RationalHilbertSeries) = copy(h.denominator)
 Base.denominator(h::RationalHilbertSeries{1}) = [d[1] for d in h.denominator]
 
@@ -841,18 +802,15 @@ _polynomial_degree(P, w) = maximum((_total_degree(w, d) for d in keys(P)); init 
 function _divide_binomial(P::Dict{_Exponent{K}, BigInt}, d::_Exponent{K}, w) where {K}
     top = _polynomial_degree(P, w)
     Q = Dict{_Exponent{K}, BigInt}()
-    rem = copy(P)
-    for (x, _) in _sorted_terms(P, w)
-        while true                        # carry the remainder at x along x, x + d, x + 2d, …
-            c = pop!(rem, x, big(0))
-            iszero(c) && break
-            y = x .+ d
-            _total_degree(w, y) <= top || return nothing
-            Q[x] = c
-            rem[y] = get(rem, y, big(0)) + c
-            x = y
-            haskey(P, x) && break         # reached again later, with its own coefficient
-        end
+    rest = copy(P)
+    while !isempty(rest)
+        x = argmin(y -> _total_degree(w, y), keys(rest))
+        c = pop!(rest, x)
+        iszero(c) && continue
+        y = x .+ d
+        _total_degree(w, y) <= top || return nothing
+        Q[x] = c
+        rest[y] = get(rest, y, big(0)) + c
     end
     return Q
 end

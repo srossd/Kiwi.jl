@@ -11,6 +11,15 @@ using Kiwi
         @test length(rep.components) == 1
         @test rep.components[irrep] == 1
         
+        # Multiplicities widen to BigInt rather than overflow
+        m = typemax(Int)
+        huge = m * rep
+        @test (huge + rep)[irrep] == big(m) + 1
+        @test (3 * huge)[irrep] == 3 * big(m)
+        @test tensor_product(huge, huge)[Irrep(g, 2, 0)] == big(m)^2
+        @test dimension(huge) == 3 * big(m)
+        @test (huge + rep) + (-1) * huge == rep
+
         # Test Rep addition
         irrep2 = Irrep(g, 0, 1)
         rep2 = Rep(irrep2)
