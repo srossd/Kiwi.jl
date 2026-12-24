@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <!-- Julia palette: red #CB3C33, green #389826, purple #9558B2, blue #4063D8 -->
+    <radialGradient id="screen" cx="45%" cy="35%" r="80%">
+      <stop offset="0" stop-color="#232a4a"/>
+      <stop offset="1" stop-color="#0c0f1e"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="body" cx="40%" cy="35%" r="70%">
+      <stop offset="0" stop-color="#b98ad6"/>
+      <stop offset="0.6" stop-color="#9558B2"/>
+      <stop offset="1" stop-color="#5e2f7a"/>
+    </radialGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d9c79a"/>
+      <stop offset="1" stop-color="#f3e7c4"/>
+    </linearGradient>
+    <radialGradient id="sole" cx="50%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#fde9d6"/>
+      <stop offset="1" stop-color="#eebc97"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#4063D8" stop-opacity="0.55"/>
+      <stop offset="0.6" stop-color="#4063D8" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#4063D8" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="screenclip">
+      <rect x="20" y="20" width="560" height="560" rx="70"/>
+    </clipPath>
+  </defs>
+
+  <!-- the screen -->
+  <rect x="12" y="12" width="576" height="576" rx="78" fill="#1b1f33"/>
+  <rect x="20" y="20" width="560" height="560" rx="70" fill="url(#screen)"/>
+
+  <g clip-path="url(#screenclip)">
+    <!-- Julia dots -->
+    <circle cx="121" cy="420" r="26" fill="#389826" opacity="0.9"/>
+    <circle cx="92" cy="470" r="26" fill="#CB3C33" opacity="0.9"/>
+    <circle cx="150" cy="470" r="26" fill="#9558B2" opacity="0.9"/>
+
+    <!-- kiwi body (behind the foot) -->
+    <ellipse cx="300" cy="300" rx="185" ry="145" fill="url(#body)" transform="rotate(-8 300 300)"/>
+    <!-- feather texture -->
+    <g fill="none" stroke="#5a2b74" stroke-width="3" stroke-linecap="round" opacity="0.55">
+      <path d="M250 200 q10 14 4 28"/><path d="M290 190 q10 14 4 28"/><path d="M330 195 q10 14 4 28"/>
+      <path d="M370 210 q10 14 4 28"/><path d="M230 245 q10 14 4 28"/><path d="M270 238 q10 14 4 28"/>
+      <path d="M310 235 q10 14 4 28"/><path d="M350 245 q10 14 4 28"/><path d="M400 255 q10 14 4 28"/>
+      <path d="M210 295 q10 14 4 28"/><path d="M250 288 q10 14 4 28"/><path d="M190 340 q10 14 4 28"/>
+      <path d="M230 335 q10 14 4 28"/><path d="M270 330 q10 14 4 28"/><path d="M220 385 q10 14 4 28"/>
+      <path d="M260 380 q10 14 4 28"/><path d="M430 300 q10 14 4 28"/><path d="M440 350 q10 14 4 28"/>
+    </g>
+    <g fill="none" stroke="#c9a2e0" stroke-width="2.5" stroke-linecap="round" opacity="0.5">
+      <path d="M270 175 q8 10 3 20"/><path d="M312 170 q8 10 3 20"/><path d="M352 180 q8 10 3 20"/>
+      <path d="M232 215 q8 10 3 20"/>
+    </g>
+
+    <!-- head -->
+    <circle cx="172" cy="210" r="72" fill="url(#body)"/>
+    <g fill="none" stroke="#5a2b74" stroke-width="2.5" stroke-linecap="round" opacity="0.5">
+      <path d="M170 160 q6 9 2 18"/><path d="M200 175 q6 9 2 18"/><path d="M145 185 q6 9 2 18"/>
+    </g>
+    <!-- beak: long, slender, slightly down-curved -->
+    <path d="M118 232 C 80 262, 52 300, 34 352 C 32 358, 38 360, 41 355 C 62 312, 95 278, 132 252 Z"
+          fill="url(#beak)" stroke="#8b7550" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M42 343 q-3 6 0 9" stroke="#6d5a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- whiskers at the base of the beak -->
+    <g stroke="#3d1d52" stroke-width="2" stroke-linecap="round" opacity="0.8">
+      <path d="M124 238 l-30 -14"/><path d="M126 244 l-32 -4"/><path d="M128 250 l-28 8"/>
+    </g>
+    <!-- eye -->
+    <circle cx="170" cy="200" r="10" fill="#160c1f"/>
+    <circle cx="173" cy="196" r="3.5" fill="#ffffff"/>
+
+    <!-- contact glow where the foot meets the glass -->
+    <ellipse cx="400" cy="400" rx="200" ry="190" fill="url(#glow)"/>
+
+    <!-- contact glow where the foot meets the glass -->
+    <ellipse cx="400" cy="400" rx="200" ry="190" fill="url(#glow)"/>
+
+    <!-- leg, reaching from the body to the screen (mostly hidden behind the foot) -->
+    <path d="M285 365 C 310 360, 350 380, 395 410 L 380 460 C 340 440, 300 425, 270 410 Z"
+          fill="#cdb48c" stroke="#7a6446" stroke-width="3.5" stroke-linejoin="round"/>
+    <g stroke="#9a8160" stroke-width="2" fill="none" opacity="0.8">
+      <path d="M300 380 q-6 14 -14 22"/><path d="M322 388 q-6 14 -14 24"/><path d="M344 398 q-6 14 -14 26"/>
+    </g>
+
+    <!-- contact glow where the foot meets the glass -->
+    <ellipse cx="400" cy="400" rx="210" ry="200" fill="url(#glow)"/>
+
+    <!-- leg, reaching from the body to the screen (foreshortened, behind the foot) -->
+    <path d="M292 352 C 325 345, 365 372, 402 408 L 392 468 C 355 455, 318 432, 282 408 C 270 390, 274 360, 292 352 Z"
+          fill="#d8c29a" stroke="#7a6446" stroke-width="3.5" stroke-linejoin="round"/>
+    <g stroke="#a48a64" stroke-width="2.2" fill="none" stroke-linecap="round">
+      <path d="M302 366 q-8 16 -12 34"/><path d="M322 372 q-8 18 -12 38"/><path d="M342 382 q-8 18 -12 42"/>
+      <path d="M362 394 q-8 18 -10 44"/>
+    </g>
+
+    <!-- the foot, sole pressed flat against the screen: three forward toes and a short hallux -->
+    <g fill="#ece1c9" stroke="#6b5a44" stroke-width="2.5" stroke-linejoin="round">
+      <g transform="rotate(-38 400 420)"><path d="M391 214 C 389 192, 394 174, 401 163 C 405 178, 411 196, 409 214 Z"/></g>
+      <path d="M391 214 C 389 192, 394 174, 401 163 C 405 178, 411 196, 409 214 Z"/>
+      <g transform="rotate(38 400 420)"><path d="M391 214 C 389 192, 394 174, 401 163 C 405 178, 411 196, 409 214 Z"/></g>
+      <path d="M393 528 C 392 545, 396 556, 401 566 C 405 554, 409 542, 407 528 Z"/>
+    </g>
+    <g fill="url(#sole)" stroke="#8a5a44" stroke-width="4" stroke-linejoin="round">
+      <g transform="rotate(-38 400 420)"><path d="M376 405 C 371 360, 381 330, 377 300 C 373 270, 381 240, 380 225 C 380 212, 390 206, 400 206 C 410 206, 420 212, 420 225 C 419 240, 427 270, 423 300 C 419 330, 429 360, 424 405 Z"/></g>
+      <path d="M376 405 C 371 360, 381 330, 377 300 C 373 270, 381 240, 380 225 C 380 212, 390 206, 400 206 C 410 206, 420 212, 420 225 C 419 240, 427 270, 423 300 C 419 330, 429 360, 424 405 Z"/>
+      <g transform="rotate(38 400 420)"><path d="M376 405 C 371 360, 381 330, 377 300 C 373 270, 381 240, 380 225 C 380 212, 390 206, 400 206 C 410 206, 420 212, 420 225 C 419 240, 427 270, 423 300 C 419 330, 429 360, 424 405 Z"/></g>
+      <path d="M384 440 C 382 480, 386 505, 388 520 C 390 532, 410 532, 412 520 C 414 505, 418 480, 416 440 Z"/>
+      <ellipse cx="400" cy="425" rx="72" ry="60"/>
+    </g>
+    <!-- pressed-flat toe pads (paler where the skin meets the glass) -->
+    <g fill="#fff4e8" opacity="0.7">
+      <g transform="rotate(-38 400 420)"><ellipse cx="400" cy="236" rx="13" ry="18"/><ellipse cx="400" cy="300" rx="15" ry="20"/></g>
+      <ellipse cx="400" cy="236" rx="13" ry="18"/><ellipse cx="400" cy="300" rx="15" ry="20"/>
+      <g transform="rotate(38 400 420)"><ellipse cx="400" cy="236" rx="13" ry="18"/><ellipse cx="400" cy="300" rx="15" ry="20"/></g>
+    </g>
+
+    <!-- birdtrack on the sole: three directed lines (Julia red, green, purple) running down
+         the toes into a triangle on the palm (the vertex correction) -->
+    <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M295 286 L353.8 360.9 Q365 395 370.6 445" stroke="#CB3C33"/>
+      <path d="M400 250 L400 394" stroke="#389826"/>
+      <path d="M505 286 L446.2 360.9 Q435 395 429.4 445" stroke="#9558B2"/>
+    </g>
+    <polygon points="400,394 370.6,445 429.4,445" fill="none" stroke="#2a2233" stroke-width="6"
+             stroke-linejoin="round"/>
+    <g fill="#2a2233">
+      <circle cx="400" cy="394" r="7"/><circle cx="370.6" cy="445" r="7"/><circle cx="429.4" cy="445" r="7"/>
+    </g>
+    <g stroke="#2a2233" stroke-width="2" stroke-linejoin="round">
+      <path d="M-11,-9 L11,0 L-11,9 z" fill="#CB3C33" transform="translate(324.5 323.5) rotate(52)"/>
+      <path d="M-11,-9 L11,0 L-11,9 z" fill="#389826" transform="translate(400 318) rotate(90)"/>
+      <path d="M-11,-9 L11,0 L-11,9 z" fill="#9558B2" transform="translate(475.5 323.5) rotate(128)"/>
+    </g>
+    <!-- glass -->
+    <path d="M20 20 L330 20 L20 330 Z" fill="url(#sheen)"/>
+    <path d="M430 20 L470 20 L20 470 L20 430 Z" fill="#ffffff" opacity="0.035"/>
+  </g>
+</svg>
