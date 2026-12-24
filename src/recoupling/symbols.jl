@@ -1,7 +1,7 @@
 # Recoupling symbols: N, F (6j), R, A, B, and the 1j / 2j / 3j symbols.
 #
-# Layouts and conventions follow TensorKitSectors.jl, so that a Kiwi irrep can be
-# used as a sector there (see the KiwiTensorKitSectorsExt extension):
+# Layouts and conventions follow TensorKitSectors.jl, so that a LieKiwi irrep can be
+# used as a sector there (see the LieKiwiTensorKitSectorsExt extension):
 #
 #   fusion tensor   C^{ab}_c[i, j, k, μ] = ⟨a i; b j | c k; μ⟩     (see `fusion_tensor`)
 #   F-symbol        F^{abc}_d[e, f][μ, ν, κ, λ]
@@ -10,14 +10,14 @@
 #   R-symbol        R^{ab}_c[μ, ν] = Σ C^{ba}_c[j, i, 1, ν] C^{ab}_c[i, j, 1, μ]
 #
 # The index 1 of the coupled irrep is its highest-weight vector; by Schur's lemma any
-# basis vector gives the same F and R.  Kiwi evaluates these contractions directly
+# basis vector gives the same F and R.  LieKiwi evaluates these contractions directly
 # on highest-weight vectors, without forming the full Clebsch–Gordan tensors.
 #
 # 1j and 2j symbols
 # -----------------
 # The 2j symbol of `a` is the unitary matrix
 #     Z_a[i, j] = √dim(a) · C^{a ā}_1[i, j, 1, 1],
-# i.e. the normalised invariant of V_a ⊗ V_ā scaled to be orthogonal.  Kiwi's
+# i.e. the normalised invariant of V_a ⊗ V_ā scaled to be orthogonal.  LieKiwi's
 # convention fixes Z_a[hw(a), lw(ā)] > 0 (the multiplicity convention of
 # `intertwiner` applied to a ⊗ ā → 1).  By Schur's lemma Z_ā = ϰ_a Z_aᵀ with
 # ϰ_a = ±1, the 1j symbol (`onej`).  For self-conjugate a, ϰ_a is the
@@ -30,7 +30,7 @@
 #     (a b c)[i, j, k, μ] = Σ_m C^{ab}_{c̄}[i, j, m, μ] Z_c[k, m] / √dim(c),
 # the invariant of V_a ⊗ V_b ⊗ V_c obtained by closing a ⊗ b → c̄ with the 2j
 # symbol; Σ |(a b c)|² = 1 for each μ.  For su(2) it is related to Wigner's 3j symbol
-# by (j₁ j₂ j₃)_Wigner = (−1)^{j₁−j₂−j₃} (j₁ j₂ j₃)_Kiwi.
+# by (j₁ j₂ j₃)_Wigner = (−1)^{j₁−j₂−j₃} (j₁ j₂ j₃)_LieKiwi.
 
 const _NSYMBOL_CACHE = Dict{Tuple{LieAlgebra, Vector{Int}, Vector{Int}}, Dict{Vector{Int}, Int}}()
 const _NSYMBOL_LOCK = ReentrantLock()

@@ -1,11 +1,11 @@
-module KiwiTensorKitSectorsExt
+module LieKiwiTensorKitSectorsExt
 
-# Kiwi irreps as TensorKitSectors.jl sectors.  All topological data are Kiwi's,
+# LieKiwi irreps as TensorKitSectors.jl sectors.  All topological data are LieKiwi's,
 # in the lowering basis with a floating-point scalar type `T`; see
 # `recoupling/symbols.jl` for the conventions (which follow TensorKitSectors).
 
-import Kiwi
-using Kiwi: Irrep, LieAlgebra
+import LieKiwi
+using LieKiwi: Irrep, LieAlgebra
 using TensorKitSectors: TensorKitSectors, Sector, ProductSector, SectorValues, SectorSet, GenericFusion, UniqueFusion, Bosonic
 import TensorKitSectors: Nsymbol, Fsymbol, Rsymbol, Asymbol, Bsymbol, dim, sqrtdim, invsqrtdim,
                          fusiontensor, dual, unit, ⊗, ⊠,
@@ -32,21 +32,21 @@ function _check_scalartype(::Type{T}) where {T}
     return T
 end
 
-Kiwi.tensorkit_sector(g::LieAlgebra; T::Type = Float64) =
+LieKiwi.tensorkit_sector(g::LieAlgebra; T::Type = Float64) =
     LieIrrep{g.series, g.rank, _check_scalartype(T)}
-Kiwi.tensorkit_sector(r::Irrep; T::Type = Float64) =
-    Kiwi.tensorkit_sector(r.algebra; T)(Tuple(r.dynkin_labels))
-Kiwi.Irrep(s::LieIrrep) = _irrep(s)
+LieKiwi.tensorkit_sector(r::Irrep; T::Type = Float64) =
+    LieKiwi.tensorkit_sector(r.algebra; T)(Tuple(r.dynkin_labels))
+LieKiwi.Irrep(s::LieIrrep) = _irrep(s)
 
-# printing that parses back (in any module where `Kiwi` is bound)
+# printing that parses back (in any module where `LieKiwi` is bound)
 _kwstring(::Type{Float64}) = ""
 _kwstring(::Type{T}) where {T} = "; T = $T"
 _typestring(::Type{LieIrrep{S, R, T}}) where {S, R, T} =
-    "Kiwi.tensorkit_sector(Kiwi.LieAlgebra(:$S, $R)$(_kwstring(T)))"
+    "LieKiwi.tensorkit_sector(LieKiwi.LieAlgebra(:$S, $R)$(_kwstring(T)))"
 Base.show(io::IO, ::Type{I}) where {S, R, T, I <: LieIrrep{S, R, T}} = print(io, _typestring(I))
 type_repr(::Type{I}) where {S, R, T, I <: LieIrrep{S, R, T}} = _typestring(I)
 Base.show(io::IO, s::LieIrrep{S, R, T}) where {S, R, T} =
-    print(io, "Kiwi.tensorkit_sector(Kiwi.Irrep(Kiwi.LieAlgebra(:$S, $R), ", collect(s.labels), ")",
+    print(io, "LieKiwi.tensorkit_sector(LieKiwi.Irrep(LieKiwi.LieAlgebra(:$S, $R), ", collect(s.labels), ")",
           _kwstring(T), ")")
 
 # enumeration of all irreps (Manhattan order of Dynkin labels)
@@ -65,8 +65,8 @@ Base.isless(a::I, b::I) where {I <: LieIrrep} =
     isless(findindex(values(I), a), findindex(values(I), b))
 
 unit(::Type{LieIrrep{S, R, T}}) where {S, R, T} = LieIrrep{S, R, T}(ntuple(Returns(0), R))
-dual(s::I) where {I <: LieIrrep} = _sector(I, Kiwi.conjugate(_irrep(s)).dynkin_labels)
-dim(s::LieIrrep) = Int(Kiwi.dimension(_irrep(s)))
+dual(s::I) where {I <: LieIrrep} = _sector(I, LieKiwi.conjugate(_irrep(s)).dynkin_labels)
+dim(s::LieIrrep) = Int(LieKiwi.dimension(_irrep(s)))
 sqrtdim(s::LieIrrep{S, R, T}) where {S, R, T} = sqrt(T(dim(s)))
 invsqrtdim(s::LieIrrep{S, R, T}) where {S, R, T} = inv(sqrtdim(s))
 
@@ -77,19 +77,19 @@ fusionscalartype(::Type{LieIrrep{S, R, T}}) where {S, R, T} = T
 braidingscalartype(::Type{LieIrrep{S, R, T}}) where {S, R, T} = T
 
 function ⊗(a::I, b::I) where {I <: LieIrrep}
-    labels = sort!([I(Tuple(l)) for l in keys(Kiwi._fusion_rules(_irrep(a), _irrep(b)))])
+    labels = sort!([I(Tuple(l)) for l in keys(LieKiwi._fusion_rules(_irrep(a), _irrep(b)))])
     return SectorSet{I}(labels)
 end
 
-Nsymbol(a::I, b::I, c::I) where {I <: LieIrrep} = Kiwi.nsymbol(_irrep(a), _irrep(b), _irrep(c))::Int
+Nsymbol(a::I, b::I, c::I) where {I <: LieIrrep} = LieKiwi.nsymbol(_irrep(a), _irrep(b), _irrep(c))::Int
 Fsymbol(a::I, b::I, c::I, d::I, e::I, f::I) where {S, R, T, I <: LieIrrep{S, R, T}} =
-    Kiwi.fsymbol(_irrep(a), _irrep(b), _irrep(c), _irrep(d), _irrep(e), _irrep(f); T)::Array{T, 4}
+    LieKiwi.fsymbol(_irrep(a), _irrep(b), _irrep(c), _irrep(d), _irrep(e), _irrep(f); T)::Array{T, 4}
 Rsymbol(a::I, b::I, c::I) where {S, R, T, I <: LieIrrep{S, R, T}} =
-    Kiwi.rsymbol(_irrep(a), _irrep(b), _irrep(c); T)::Matrix{T}
+    LieKiwi.rsymbol(_irrep(a), _irrep(b), _irrep(c); T)::Matrix{T}
 fusiontensor(a::I, b::I, c::I) where {S, R, T, I <: LieIrrep{S, R, T}} =
-    Kiwi.fusion_tensor(_irrep(a), _irrep(b), _irrep(c); T)::Array{T, 4}
-frobenius_schur_indicator(s::LieIrrep) = Kiwi.frobenius_schur_indicator(_irrep(s))::Int
-frobenius_schur_phase(s::LieIrrep) = Kiwi.onej(_irrep(s))::Int
+    LieKiwi.fusion_tensor(_irrep(a), _irrep(b), _irrep(c); T)::Array{T, 4}
+frobenius_schur_indicator(s::LieIrrep) = LieKiwi.frobenius_schur_indicator(_irrep(s))::Int
+frobenius_schur_phase(s::LieIrrep) = LieKiwi.onej(_irrep(s))::Int
 
 # ---------------------------------------------------------------------------
 # u(1) factors and products
@@ -105,21 +105,21 @@ struct LieU1Irrep <: Sector
     charge::Rational{Int}
 end
 
-Kiwi.tensorkit_sector(::Kiwi.U1; T::Type = Float64) = (_check_scalartype(T); LieU1Irrep)
-function Kiwi.tensorkit_sector(r::Kiwi.U1Irrep; T::Type = Float64)
+LieKiwi.tensorkit_sector(::LieKiwi.U1; T::Type = Float64) = (_check_scalartype(T); LieU1Irrep)
+function LieKiwi.tensorkit_sector(r::LieKiwi.U1Irrep; T::Type = Float64)
     q = r.charge
-    if q isa Kiwi.AffineCharge
-        Kiwi._is_constant(q) ||
+    if q isa LieKiwi.AffineCharge
+        LieKiwi._is_constant(q) ||
             throw(ArgumentError("the charge $q is symbolic; `substitute` a number before using it as a sector"))
         q = q.offset
     end
-    return Kiwi.tensorkit_sector(r.algebra; T)(Rational{Int}(q))
+    return LieKiwi.tensorkit_sector(r.algebra; T)(Rational{Int}(q))
 end
 
-Base.show(io::IO, ::Type{LieU1Irrep}) = print(io, "Kiwi.tensorkit_sector(Kiwi.U1())")
-type_repr(::Type{LieU1Irrep}) = "Kiwi.tensorkit_sector(Kiwi.U1())"
+Base.show(io::IO, ::Type{LieU1Irrep}) = print(io, "LieKiwi.tensorkit_sector(LieKiwi.U1())")
+type_repr(::Type{LieU1Irrep}) = "LieKiwi.tensorkit_sector(LieKiwi.U1())"
 Base.show(io::IO, s::LieU1Irrep) =
-    print(io, "Kiwi.tensorkit_sector(Kiwi.U1Irrep(Kiwi.U1(), ", s.charge, "))")
+    print(io, "LieKiwi.tensorkit_sector(LieKiwi.U1Irrep(LieKiwi.U1(), ", s.charge, "))")
 
 # Enumeration: 0, then ±p/q in lowest terms by increasing n = p + q (φ(n) values of p), then
 # by p, the positive charge first.  Indices grow like n², unlike in a Calkin–Wilf enumeration.
@@ -184,21 +184,21 @@ fusiontensor(a::I, b::I, c::I) where {I <: LieU1Irrep} = fill(Int(Nsymbol(a, b, 
 frobenius_schur_phase(::LieU1Irrep) = 1
 frobenius_schur_indicator(s::LieU1Irrep) = Int(iszero(s.charge))
 
-Kiwi.tensorkit_sector(G::Kiwi.ProductAlgebra; T::Type = Float64) =
-    ProductSector{Tuple{map(g -> Kiwi.tensorkit_sector(g; T), G.factors)...}}
-Kiwi.tensorkit_sector(r::Kiwi.ProductIrrep; T::Type = Float64) =
-    ProductSector(map(f -> Kiwi.tensorkit_sector(f; T), r.factors))
+LieKiwi.tensorkit_sector(G::LieKiwi.ProductAlgebra; T::Type = Float64) =
+    ProductSector{Tuple{map(g -> LieKiwi.tensorkit_sector(g; T), G.factors)...}}
+LieKiwi.tensorkit_sector(r::LieKiwi.ProductIrrep; T::Type = Float64) =
+    ProductSector(map(f -> LieKiwi.tensorkit_sector(f; T), r.factors))
 
 # ---------------------------------------------------------------------------
-# Kiwi and TensorKit both export `⊗` and `⊠`.  Make either package's operators work on
+# LieKiwi and TensorKit both export `⊗` and `⊠`.  Make either package's operators work on
 # representations and on sectors, so that it does not matter which ones are in scope.
 # ---------------------------------------------------------------------------
 
-const _KiwiRep = Union{Kiwi.AbstractIrrep, Kiwi.Rep, Kiwi.ProductRep}
-⊗(a::_KiwiRep, b::_KiwiRep) = Kiwi.:⊗(a, b)
-⊠(a::Kiwi.AbstractIrrep, b::Kiwi.AbstractIrrep) = Kiwi.:⊠(a, b)
-Kiwi.:⊗(a::Sector, b::Sector) = a ⊗ b
-Kiwi.:⊠(a::Sector, b::Sector) = a ⊠ b
-Kiwi.:⊠(a::Type{<:Sector}, b::Type{<:Sector}) = a ⊠ b
+const _LieKiwiRep = Union{LieKiwi.AbstractIrrep, LieKiwi.Rep, LieKiwi.ProductRep}
+⊗(a::_LieKiwiRep, b::_LieKiwiRep) = LieKiwi.:⊗(a, b)
+⊠(a::LieKiwi.AbstractIrrep, b::LieKiwi.AbstractIrrep) = LieKiwi.:⊠(a, b)
+LieKiwi.:⊗(a::Sector, b::Sector) = a ⊗ b
+LieKiwi.:⊠(a::Sector, b::Sector) = a ⊠ b
+LieKiwi.:⊠(a::Type{<:Sector}, b::Type{<:Sector}) = a ⊠ b
 
 end # module

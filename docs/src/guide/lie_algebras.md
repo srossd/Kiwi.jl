@@ -1,6 +1,6 @@
 # Lie Algebras
 
-Kiwi.jl provides comprehensive support for all simple Lie algebras.
+LieKiwi.jl provides comprehensive support for all simple Lie algebras.
 
 ## Creating Lie Algebras
 
@@ -9,7 +9,7 @@ Kiwi.jl provides comprehensive support for all simple Lie algebras.
 You can create Lie algebras using either the series notation or standard mathematical notation:
 
 ```@example alg
-using Kiwi # hide
+using LieKiwi # hide
 
 # A series: SU(n+1)
 su3 = A_series(2)    # SU(3)

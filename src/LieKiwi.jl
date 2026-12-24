@@ -1,4 +1,4 @@
-module Kiwi
+module LieKiwi
 
 using LinearAlgebra
 import LinearAlgebra: cross, ×

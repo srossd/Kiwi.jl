@@ -8,7 +8,7 @@ Plethysms of representations of product algebras.
 * A u(1) factor of charge q is one-dimensional, so `s_λ[V ⊗ L_q] = s_λ[V] ⊗ L_{nq}`.
 
 Kronecker coefficients are computed from the symmetric-group characters
-(Murnaghan–Nakayama) already in Kiwi, Littlewood–Richardson coefficients by
+(Murnaghan–Nakayama) already in LieKiwi, Littlewood–Richardson coefficients by
 counting LR tableaux.  `method = :character` instead expands
 `s_λ = Σ_ρ χ^λ(ρ) p_ρ / z_ρ` on flattened weights and decomposes the result with
 [`decompose_character`](@ref).

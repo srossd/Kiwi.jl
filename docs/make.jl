@@ -1,15 +1,15 @@
 using Documenter
-using Kiwi
+using LieKiwi
 
 makedocs(
-    sitename = "Kiwi.jl",
+    sitename = "LieKiwi.jl",
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://srossd.github.io/Kiwi.jl",
+        canonical = "https://srossd.github.io/LieKiwi.jl",
         assets = String[],
-        repolink = "https://github.com/srossd/Kiwi.jl",
+        repolink = "https://github.com/srossd/LieKiwi.jl",
     ),
-    modules = [Kiwi],
+    modules = [LieKiwi],
     checkdocs = :none,  # Don't require all docstrings to be documented
     warnonly = [:cross_references, :missing_docs, :example_block, :autodocs_block],  # Allow warnings
     pages = [
@@ -42,7 +42,7 @@ makedocs(
 )
 
 deploydocs(
-    repo = "github.com/srossd/Kiwi.jl.git",
+    repo = "github.com/srossd/LieKiwi.jl.git",
     devbranch = "main",
     push_preview = true,
 )

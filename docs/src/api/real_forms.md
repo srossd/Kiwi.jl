@@ -19,8 +19,8 @@ satake_diagram
 
 ```@docs
 cartan_involution
-generators(::RealForm, ::Kiwi.AbstractIrrep)
-conjugate(::RealForm, ::Kiwi.AbstractIrrep)
+generators(::RealForm, ::LieKiwi.AbstractIrrep)
+conjugate(::RealForm, ::LieKiwi.AbstractIrrep)
 conjugation_map
 hermitian_form
 reality_type

@@ -3,28 +3,28 @@
 ## Computing Tensor Products
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["reducible.jl"]
 Order = [:function]
-Filter = t -> t == Kiwi.tensor_product
+Filter = t -> t == LieKiwi.tensor_product
 ```
 
 ## Plethysms
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["plethysms.jl"]
 Order = [:function]
-Filter = t -> t in [Kiwi.plethysm, Kiwi.symmetric_power, Kiwi.antisymmetric_power]
+Filter = t -> t in [LieKiwi.plethysm, LieKiwi.symmetric_power, LieKiwi.antisymmetric_power]
 ```
 
 ## Products of `cosh` factors over weights
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["cosh_product.jl"]
 Order = [:function]
-Filter = t -> t == Kiwi.cosh_product
+Filter = t -> t == LieKiwi.cosh_product
 ```
 
 ## Unicode Operator

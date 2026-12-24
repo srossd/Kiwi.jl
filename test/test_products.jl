@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 # dimension labels with multiplicities, as a sorted list (convention-light comparisons)
 _labels(X) = sort([(dimension_label(R), Int(m)) for (R, m) in X.components])
@@ -187,8 +187,8 @@ end
         t = big(0)
         for α in all_partitions(m), β in all_partitions(n)
             ρ = sort(vcat(α.parts, β.parts), rev = true)
-            t += Kiwi._class_size(α.parts) * Kiwi._class_size(β.parts) *
-                 Kiwi._mn(μ, α.parts, 1) * Kiwi._mn(ν, β.parts, 1) * Kiwi._mn(λ, ρ, 1)
+            t += LieKiwi._class_size(α.parts) * LieKiwi._class_size(β.parts) *
+                 LieKiwi._mn(μ, α.parts, 1) * LieKiwi._mn(ν, β.parts, 1) * LieKiwi._mn(λ, ρ, 1)
         end
         return div(t, factorial(big(m)) * factorial(big(n)))
     end
@@ -283,7 +283,7 @@ end
     @test anomaly_coefficient(Irrep(SU(8), [0, 0, 1, 0, 0, 0, 0])) == 5
     @test anomaly_coefficient(Irrep(SU(4), [3, 0, 0])) == 35
     # brute force: A(R) Σ_□ f(μ)³ = Σ_R m_μ f(μ)³ for a linear functional f
-    cubic(r, c) = (ws = Kiwi._full_character(r.algebra, r.dynkin_labels);
+    cubic(r, c) = (ws = LieKiwi._full_character(r.algebra, r.dynkin_labels);
                    sum(big(m) * big(sum(c .* w))^3 for (w, m) in zip(ws...)))
     for (g, c) in ((SU(3), [1, 3]), (SU(4), [1, 3, 7]), (SU(5), [1, 2, 5, 11]))
         fund = Irrep(g, [1; zeros(Int, g.rank - 1)])
@@ -514,8 +514,8 @@ end
     @test 3 * (x - 2y + z) - 3x == -6y + 3z
     @test AffineCharge(1//2, :x => 2, :y => 0, :z => -1) == 2x - z + 1//2
     @test AffineCharge(0, :x => 1, :x => -1) == 0
-    @test Kiwi.coefficients(2x - z) == Dict(:x => 2, :z => -1)
-    @test Kiwi.symbols(2x - z + 7) == [:x, :z]
+    @test LieKiwi.coefficients(2x - z) == Dict(:x => 2, :z => -1)
+    @test LieKiwi.symbols(2x - z + 7) == [:x, :z]
     @test (2x) / AffineCharge(2) == x
     @test_throws ErrorException x * y
     @test_throws ErrorException x / y

@@ -3,34 +3,34 @@
 ## Creating Representations
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["irreps.jl"]
 Order = [:function]
-Filter = t -> t == Kiwi.adjoint_irrep
+Filter = t -> t == LieKiwi.adjoint_irrep
 ```
 
 ## Finding Representations
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["irreps.jl"]
 Order = [:function]
-Filter = t -> t in [Kiwi.irreps_up_to_dim, Kiwi.clear_irreps_cache!]
+Filter = t -> t in [LieKiwi.irreps_up_to_dim, LieKiwi.clear_irreps_cache!]
 ```
 
 ## Representation Properties
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["irreps.jl", "invariants.jl"]
 Order = [:function]
-Filter = t -> t in [Kiwi.dimension, Kiwi.quadratic_casimir, Kiwi.dynkin_index, Kiwi.conjugate, Kiwi.is_self_conjugate, Kiwi.is_trivial, Kiwi.dynkin_labels, Kiwi.congruency_class, Kiwi.dimension_label]
+Filter = t -> t in [LieKiwi.dimension, LieKiwi.quadratic_casimir, LieKiwi.dynkin_index, LieKiwi.conjugate, LieKiwi.is_self_conjugate, LieKiwi.is_trivial, LieKiwi.dynkin_labels, LieKiwi.congruency_class, LieKiwi.dimension_label]
 ```
 ## Reality
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["cosh_product.jl"]
 Order = [:function]
-Filter = t -> t in [Kiwi.frobenius_schur_indicator, Kiwi.is_real]
+Filter = t -> t in [LieKiwi.frobenius_schur_indicator, LieKiwi.is_real]
 ```

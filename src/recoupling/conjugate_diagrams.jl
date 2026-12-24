@@ -3,7 +3,7 @@
 # A conjugate edge joins a leg in `a` to a leg in ā = conjugate(rf, a) with the matrix
 # M = Θ Z_aᵀ of `conjugation_map` in place of the 2j symbol Z_a.  M contains the Cartan involution
 # and commutes with K only, so the partial contractions are not invariant vectors of g and the
-# fusion trees of diagrams.jl do not apply.  Kiwi contracts the arrays of the vertices instead, in the
+# fusion trees of diagrams.jl do not apply.  LieKiwi contracts the arrays of the vertices instead, in the
 # rational gauge: every vertex and every edge is a rational array times the square root of a
 # rational, collected in `scale2` as in `_raw_diagram`.
 

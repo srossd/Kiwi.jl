@@ -1,12 +1,12 @@
-# Kiwi.jl
+# LieKiwi.jl
 
 ```@raw html
-<p align="center"><img src="assets/logo.svg" alt="Kiwi.jl logo" width="220"></p>
+<p align="center"><img src="assets/logo.svg" alt="LieKiwi.jl logo" width="220"></p>
 ```
 
 *A Julia package for Lie algebra representation theory*
 
-Kiwi.jl provides efficient tools for working with Lie algebras and their
+LieKiwi.jl provides efficient tools for working with Lie algebras and their
 representations:
 - characters, tensor products, plethysms and Weyl groups;
 - products of simple algebras with u(1) factors;
@@ -21,7 +21,7 @@ representations:
 ## Quick Example
 
 ```@example
-using Kiwi
+using LieKiwi
 
 # Create SU(3) and fundamental representations
 fund = Irrep(SU(3), 1, 0)
@@ -46,11 +46,11 @@ println("5̄ → ", decompose(Irrep(SU(5), 0, 0, 0, 1), e))
 
 ## Installation
 
-Kiwi is not yet registered; install it from GitHub:
+LieKiwi is not yet registered; install it from GitHub:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/srossd/Kiwi.jl")
+Pkg.add(url = "https://github.com/srossd/LieKiwi.jl")
 ```
 
 ## Contents

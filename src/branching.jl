@@ -515,7 +515,7 @@ roots of the semisimple part; each deleted node beyond the first adds a u(1).
   [`levi_embedding`](@ref)).
 
 The simple factors are identified automatically (ordered by their lowest node,
-with the extended node counted last) and their nodes are ordered to match Kiwi's
+with the extended node counted last) and their nodes are ordered to match LieKiwi's
 Cartan matrices.  The u(1) generators span the part of the Cartan subalgebra
 orthogonal to the kept roots; they are chosen mutually orthogonal and as
 primitive integer combinations of Dynkin labels, and their normalizations κ are
@@ -717,7 +717,7 @@ end
 # are those of LieART 2.1 (R. Feger, T. W. Kephart, R. Saskowski, Kernel/BranchingRules.wl),
 # compiled from N. Yamatsu, arXiv:1511.08771 and C. Kim et al., Phys. Rev. D 27 (1983);
 # see also R. Slansky, Phys. Rept. 79 (1981).  LieART's Dynkin-label conventions agree
-# with Kiwi's for all simple algebras (checked against the Cartan matrices).
+# with LieKiwi's for all simple algebras (checked against the Cartan matrices).
 const _SPECIAL_TABLE = Dict{Tuple{LieAlgebra, Tuple}, Vector{Matrix{Int}}}()
 const _SPECIAL_LOCK = ReentrantLock()
 

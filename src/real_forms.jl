@@ -6,7 +6,7 @@
 #
 #     g_ℂ = k ⊕ p  (θ = +1, −1),     g_ℝ = fixed points of σ = θω = k_c ⊕ i p_c,
 #
-# where k_c, p_c are the parts of k, p in the compact form.  Kiwi stores θ as a Vogan
+# where k_c, p_c are the parts of k, p in the compact form.  LieKiwi stores θ as a Vogan
 # diagram: an involution τ of the Dynkin diagram and a set of painted nodes fixed by τ, with
 #
 #     θ(Eᵢ) = sᵢ E_τ(i),   θ(Fᵢ) = sᵢ F_τ(i),   sᵢ = −1 for painted nodes, +1 for the others.
@@ -49,7 +49,7 @@ The name is a `Symbol` or a `String` in one of these forms:
 | g ⊕ g ⊃ g, a complex algebra regarded as real | `:sl2C` or `"sl(2,C)"`, `:so7C`, `:sp4C`, `:E7C`, … |
 | products | `"su(2) × su(1,1)"`, or `×` of two real forms |
 
-As in Kiwi's `Sp(2n)`, sp(2n,ℝ) has rank n and complexification sp(2n,ℂ), while in sp(p,q) the
+As in LieKiwi's `Sp(2n)`, sp(2n,ℝ) has rank n and complexification sp(2n,ℂ), while in sp(p,q) the
 numbers are quaternionic dimensions, p + q = n.  For so(4) = su(2) ⊕ su(2) the names `:so4`,
 `:so31`, `:so22` and `:sostar4` are also accepted.
 
@@ -149,7 +149,7 @@ end
 
 # The non-compact forms.  The painted node of the Vogan diagram and the Satake diagram are those of
 # the standard tables (Helgason; Knapp, Lie Groups Beyond an Introduction, App. C; Onishchik and
-# Vinberg), in Kiwi's numbering of the nodes.  The tests check them against each other.
+# Vinberg), in LieKiwi's numbering of the nodes.  The tests check them against each other.
 function _noncompact_forms(g::LieAlgebra; sostar8::Bool = false)
     n = g.rank
     out = _SimpleForm[]

@@ -3,11 +3,11 @@
 module DiagramTests
 
 using Test, LinearAlgebra
-using Kiwi
+using LieKiwi
 using TensorOperations: @tensor, ncon
 
 const Q = Rational{BigInt}
-const P = Kiwi.Fp{Kiwi._P61}
+const P = LieKiwi.Fp{LieKiwi._P61}
 
 r2(j) = Irrep(SU(2), [Int(2j)])
 const o = Irrep(SU(3), 1, 1)
@@ -73,7 +73,7 @@ const K33 = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (1, 4, 7), (2, 5, 8), (3, 6, 9)]
         end
         @test n == 1616 && bad == 0
         # exact unitarity over the intermediate irreps, in the raw gauge
-        es = Kiwi._channels(o, o)
+        es = LieKiwi._channels(o, o)
         s = zeros(Q, 2, 2)
         for g in es, h in es
             x = ninej(o, o, o, o, o, o, g, h, o; T = Q, normalized = false)

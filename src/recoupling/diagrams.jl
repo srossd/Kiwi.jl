@@ -335,7 +335,7 @@ function _open_edges(D::_Diagram, open)
 end
 
 # (D, coefficients, open, T), where coefficients[n] is the channel of the vertex n in the basis of
-# `threej`, or a matrix with the channels of a free index as columns; in ext/KiwiTensorKitExt.jl
+# `threej`, or a matrix with the channels of a free index as columns; in ext/LieKiwiTensorKitExt.jl
 function _contract_with_tensorkit end
 
 """
@@ -374,11 +374,11 @@ vertices have no `μ`, the result is an array of these, with one index per such 
   [`SqrtRational`](@ref), `±√q`.
 * `normalized = false` returns `(value, scale2)`, both with scalar type `T`, such that the
   diagram is `value · √scale2`, entry by entry.  This is the form available over a prime field
-  `Kiwi.Fp{P}`.
+  `LieKiwi.Fp{P}`.
 
 † needs `using TensorKit` and a floating-point `T`.
 
-`method = :recoupling` evaluates a closed diagram with Kiwi's own symbols, and
+`method = :recoupling` evaluates a closed diagram with LieKiwi's own symbols, and
 `method = :tensorkit` contracts it with TensorKit.  `:auto` uses TensorKit only for the
 features marked †.
 
@@ -396,7 +396,7 @@ vertices, with all first ends in one group, the result is covariant under the wh
 `θX` in place of `X` acting on the open legs of the second group.  Other diagrams, such as a loop
 through a single conjugate edge, are only invariant under K.
 
-Kiwi evaluates these diagrams by contracting explicit arrays, so the cost grows with the dimensions
+LieKiwi evaluates these diagrams by contracting explicit arrays, so the cost grows with the dimensions
 of the irreps.  TensorKit is not used: open legs give a plain array, with the legs in the order of
 `open`, and vertices cannot be tensors.  Exact and prime-field `T` are available for closed diagrams.
 
@@ -513,7 +513,7 @@ symbol for su(2) by
 
 The arguments are irreps of a simple algebra, u(1) or a product.  With
 `T = Rational{BigInt}` the entries are exact [`SqrtRational`](@ref)s.  `normalized = false`
-returns `(value, scale2)` with scalar type `T` (also `Kiwi.Fp{P}`), the symbol being
+returns `(value, scale2)` with scalar type `T` (also `LieKiwi.Fp{P}`), the symbol being
 `value · √scale2` entry by entry.
 """
 function ninej(a::AbstractIrrep, b::AbstractIrrep, e::AbstractIrrep,

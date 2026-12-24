@@ -1,13 +1,13 @@
 # Representations
 
-Representations in Kiwi.jl are specified by their Dynkin labels, which correspond to the highest weight in the fundamental weight basis.
+Representations in LieKiwi.jl are specified by their Dynkin labels, which correspond to the highest weight in the fundamental weight basis.
 
 ## Defining Representations
 
 Let's use SO(6) as an example:
 
 ```@example so6
-using Kiwi
+using LieKiwi
 
 # SO(6) = D_3
 so6 = SO(6)
@@ -93,7 +93,7 @@ adj = adjoint_irrep(so6)
 You can generate comprehensive tables of representations:
 
 ```@example tables
-using Kiwi
+using LieKiwi
 
 # SU(3) table
 println("SU(3) Representations (dimension ≤ 15)\n")

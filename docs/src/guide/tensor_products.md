@@ -7,7 +7,7 @@ Compute the decomposition of tensor products of representations into irreducible
 Let's use SU(3) to see how tensor products work:
 
 ```@example su3
-using Kiwi
+using LieKiwi
 
 # SU(3) = A_2
 su3 = SU(3)

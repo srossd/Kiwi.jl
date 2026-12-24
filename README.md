@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/src/assets/logo.svg" alt="Kiwi.jl logo: a kiwi pressing its foot against the screen, with a birdtrack diagram on its sole" width="260">
+  <img src="docs/src/assets/logo.svg" alt="LieKiwi.jl logo: a kiwi pressing its foot against the screen, with a birdtrack diagram on its sole" width="260">
 </p>
 
-# Kiwi.jl
+# LieKiwi.jl
 
-[![](https://img.shields.io/badge/docs-dev-blue.svg)](https://srossd.github.io/Kiwi.jl/)
+[![](https://img.shields.io/badge/docs-dev-blue.svg)](https://srossd.github.io/LieKiwi.jl/)
 
-A Julia package for the representation theory of Lie algebras.  Kiwi covers
+A Julia package for the representation theory of Lie algebras.  LieKiwi covers
 irreps, characters, tensor products, plethysms and Weyl groups for every simple Lie
 algebra.  It also handles products with u(1) factors, branching rules, real forms, and
 explicit representation matrices with recoupling coefficients.  All computations are exact.
@@ -15,7 +15,7 @@ explicit representation matrices with recoupling coefficients.  All computations
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/srossd/Kiwi.jl")
+Pkg.add(url="https://github.com/srossd/LieKiwi.jl")
 ```
 
 ## Features at a glance
@@ -23,7 +23,7 @@ Pkg.add(url="https://github.com/srossd/Kiwi.jl")
 ### Representations
 
 ```julia
-using Kiwi
+using LieKiwi
 
 a = Irrep(SU(3), [1, 1])                        # also SO(n), Sp(n), A_series(n), …, E_series(8)
 dimension(a), quadratic_casimir(a), dynkin_index(a)   # (8, 3, 3)
@@ -142,7 +142,7 @@ symmetric_channels(a, a, a)                     # channels by permutation symmet
 ```
 
 With [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) loaded, `f_tensor`,
-`generator_tensor`, `fusion_vertex` and others give Kiwi's invariants as symmetric tensors for
+`generator_tensor`, `fusion_vertex` and others give LieKiwi's invariants as symmetric tensors for
 use with `@tensor`, including contractions with open legs.
 
 ### Real forms
@@ -206,9 +206,9 @@ plethysm(Irrep(E_series(6), [1,0,0,0,0,0]), SymmetricIrrep([3, 2]))
 
 As a representative comparison with [LieART](https://lieart.hepforge.org/) 2.1.0
 (Mathematica), the full character of the E₆ irrep [1,1,0,0,1,1] (dimension 4.2·10⁶)
-takes 284 s in LieART and 0.018 s in Kiwi (≈16000×), and the E₆ tensor product
-[1,1,0,0,0,1] ⊗ [0,1,0,0,1,1] takes 46.6 s in LieART and 0.0039 s in Kiwi (≈12000×)
+takes 284 s in LieART and 0.018 s in LieKiwi (≈16000×), and the E₆ tensor product
+[1,1,0,0,0,1] ⊗ [0,1,0,0,1,1] takes 46.6 s in LieART and 0.0039 s in LieKiwi (≈12000×)
 (timings from two different machines, so the ratios are indicative).
 
-See the [documentation](https://srossd.github.io/Kiwi.jl/) for the full guide and API
+See the [documentation](https://srossd.github.io/LieKiwi.jl/) for the full guide and API
 reference, including the conventions used for recoupling coefficients.

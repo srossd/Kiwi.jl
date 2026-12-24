@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 @testset "Characters" begin
     @testset "A Series Characters" begin

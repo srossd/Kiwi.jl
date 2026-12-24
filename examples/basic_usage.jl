@@ -1,8 +1,8 @@
-# Example usage of Kiwi.jl - showcasing representation theory capabilities
+# Example usage of LieKiwi.jl - showcasing representation theory capabilities
 
-using Kiwi
+using LieKiwi
 
-println("=== Kiwi.jl: Lie Algebra Representations ===\n")
+println("=== LieKiwi.jl: Lie Algebra Representations ===\n")
 
 # ============================================================================
 # Example 1: Creating Lie Algebras and Irreducible Representations

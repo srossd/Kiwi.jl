@@ -2,7 +2,7 @@
 module RealFormTests
 
 using Test, LinearAlgebra
-using Kiwi
+using LieKiwi
 
 const Q = Rational{BigInt}
 const A1A1 = SU(2) × SU(2)
@@ -85,7 +85,7 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
 
     @testset "K-types" begin
         e = k_embedding(RealForm(E_series(7), :E7_7))
-        @test Kiwi.target(e) == SU(8)
+        @test LieKiwi.target(e) == SU(8)
         @test decompose(basis_irrep(E_series(7), 6), e) ==
               Rep(SU(8), basis_irrep(SU(8), 2) => 1, basis_irrep(SU(8), 6) => 1)
         @test decompose(adjoint_irrep(E_series(7)), e) ==
@@ -119,7 +119,7 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
                 for i in comp, j in copy(left)
                     C[i, j] != 0 && (push!(comp, j); filter!(!=(j), left))
                 end
-                h, perm = Kiwi._identify_cartan(C[comp, comp])
+                h, perm = LieKiwi._identify_cartan(C[comp, comp])
                 for i in 1:lie_rank(h)
                     j = findfirst(==(1), conjugate(basis_irrep(h, i)).dynkin_labels)
                     π[comp[perm[i]]] = comp[perm[j]]
@@ -160,12 +160,12 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
     @testset "generators, conjugation and forms" begin
         function check(rf, R, T)
             k, p = generators(rf, R; T)
-            gram = Kiwi._gram(R, T)
+            gram = LieKiwi._gram(R, T)
             @test length(k) == dimension(maximal_compact(rf))
             @test length(k) + length(p) == dimension(complexification(rf))
             @test all(X -> near0(gram * X + X' * gram), k) && all(X -> near0(gram * X - X' * gram), p)
             Θ = cartan_involution(rf, R; T)
-            twisted = Kiwi._twist(rf, R)
+            twisted = LieKiwi._twist(rf, R)
             kt, pt = generators(rf, twisted; T)
             @test all(near0(Θ * X - Y * Θ) for (X, Y) in zip(k, kt))
             @test all(near0(Θ * X + Y * Θ) for (X, Y) in zip(p, pt))
@@ -175,7 +175,7 @@ basis_irrep(g, i) = Irrep(g, [Int(i == j) for j in 1:lie_rank(g)])
             M = conjugation_map(rf, R; T)
             kc, pc = generators(rf, R̄; T)
             @test all(near0(M * conj(X) - Y * M) for (X, Y) in zip([k; p], [kc; pc]))
-            @test near0(M' * Kiwi._gram(R̄, T) * M - gram)                                    # unitary
+            @test near0(M' * LieKiwi._gram(R̄, T) * M - gram)                                    # unitary
             if R̄ == conjugate(R)
                 H, (a, b) = hermitian_form(rf, R; T)
                 @test all(X -> near0(X' * H + H * X), [k; p]) && near0(H - H') && a + b == dimension(R)
@@ -264,14 +264,14 @@ end
     @testset "Weyl spinors of so(3,1)" begin
         @test conjugate(so31, s) == d && conjugate(s) == s
         M = conjugation_map(so31, s)
-        σ = Kiwi._raw_threej(s, d, V, Float64)[1][:, :, :, 1]     # threej up to a factor
+        σ = LieKiwi._raw_threej(s, d, V, Float64)[1][:, :, :, 1]     # threej up to a factor
         σ ./= norm(σ)
         # the pairing ψ ψ̄ → V, as Hermitian matrices up to a change of basis of V
         N = [sum(σ[α, i, μ] * M[i, β] for i in 1:2) for α in 1:2, β in 1:2, μ in 1:4]
         pauli = [[1 0; 0 1], [0 1; 1 0], [0 -im; im 0], [1 0; 0 -1]]
         U = [tr(N[:, :, μ] * pauli[a]) / 2 for μ in 1:4, a in 1:4]
         @test abs(det(U)) > 1e-3
-        Z = Matrix(first(Kiwi._raw_twoj(V, Float64)))
+        Z = Matrix(first(LieKiwi._raw_twoj(V, Float64)))
         η = transpose(U) * Z * U                                         # the invariant of V ⊗ V
         @test η ≈ η[1, 1] * Diagonal([1, -1, -1, -1]) && abs(η[1, 1]) > 1e-3
         # one conjugate edge: tr σ^μ
@@ -308,7 +308,7 @@ end
         @test contract_diagram(f, octets; T = Q, kw...) == contract_diagram(f, octets; T = Q)
         @test contract_diagram(tetrahedron, octets; channels = :symmetric, kw...) ≈
               contract_diagram(tetrahedron, octets; channels = :symmetric)
-        P = Kiwi.Fp{Kiwi._P61}
+        P = LieKiwi.Fp{LieKiwi._P61}
         a = contract_diagram(tetrahedron, octets; T = P, normalized = false, kw...)
         b = contract_diagram(tetrahedron, octets; T = P, normalized = false)
         @test a.value .^ 2 .* a.scale2 == b.value .^ 2 .* b.scale2

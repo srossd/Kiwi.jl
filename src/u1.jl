@@ -40,8 +40,8 @@ all of the symbols.
 
 The form is kept canonical (terms with a zero coefficient dropped, symbols sorted),
 so equal charges are `==` and hash alike; a constant charge equals, and hashes like,
-the rational number.  `Kiwi.coefficients(x)` returns the symbolic part as a `Dict`,
-`Kiwi.symbols(x)` the symbols, and `x.offset` the constant part.
+the rational number.  `LieKiwi.coefficients(x)` returns the symbolic part as a `Dict`,
+`LieKiwi.symbols(x)` the symbols, and `x.offset` the constant part.
 """
 struct AffineCharge <: Number
     offset::Rational{BigInt}

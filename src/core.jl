@@ -1,5 +1,5 @@
 """
-Fast integer kernels used throughout Kiwi.
+Fast integer kernels used throughout LieKiwi.
 
 Everything in this file works with plain `Vector{Int}` weights written in the
 fundamental-weight (Dynkin label) basis, and with an integer-scaled version of

@@ -1,10 +1,10 @@
 using Test
-using Kiwi
+using LieKiwi
 using LinearAlgebra
 using SparseArrays
 using Random
 
-const RK = Kiwi
+const RK = LieKiwi
 
 # ---------------------------------------------------------------------------
 # Closed forms for su(2) (Condon–Shortley), used as references
@@ -136,7 +136,7 @@ function hexagon_error(a, b, c)
     return err
 end
 
-# Wigner 6j symbol {j1 j2 j12; j3 j j23} from Kiwi's F-symbol
+# Wigner 6j symbol {j1 j2 j12; j3 j j23} from LieKiwi's F-symbol
 function kiwi6j(j1, j2, j12, j3, j, j23)
     tri(x, y, z) = abs(x - y) <= z <= x + y && isinteger(x + y + z)
     (tri(j1, j2, j12) && tri(j12, j3, j) && tri(j2, j3, j23) && tri(j1, j23, j)) || return 0.0
@@ -320,7 +320,7 @@ end
         end
         @test err < 1e-12
         # su(2): Biedenharn–Elliott identity and Racah's sum rule, in Wigner-6j form,
-        # evaluated with Kiwi's F-symbols
+        # evaluated with LieKiwi's F-symbols
         be = 0.0; rs = 0.0
         js = 0:1//2:1
         for a in js, b in js, c in js, d in js, e in js, f in js, p in js, q in js, r in js
@@ -337,7 +337,7 @@ end
         end
         @test be < 1e-12
         @test rs < 1e-12
-        # the same F-symbols against the closed form (independent of Kiwi)
+        # the same F-symbols against the closed form (independent of LieKiwi)
         @test kiwi6j(1, 1, 1, 1, 1, 1) ≈ wigner6j(1, 1, 1, 1, 1, 1)
         # pentagon (Biedenharn–Elliott in TensorKit form) for su(2)
         for (a, b, c, d) in [(J2(1 // 2), J2(1), J2(3 // 2), J2(1)), (J2(1), J2(1), J2(1), J2(1)),
@@ -583,7 +583,7 @@ end
     @testset "Float linear algebra helpers" begin
         # BigFloat null spaces (no LAPACK SVD), and symbols with multiplicity that need them
         M = big.([1 2 3 4; 2 4 6 8; 0 1 0 1])
-        N = Kiwi._nullspace(BigFloat.(M))
+        N = LieKiwi._nullspace(BigFloat.(M))
         @test size(N) == (4, 2) && norm(M * N) < 1e-70 && norm(N' * N - I) < 1e-70
         ad = Irrep(SU(3), 1, 1)
         @test fsymbol(ad, ad, ad, ad, ad, ad; T = BigFloat) ≈ fsymbol(ad, ad, ad, ad, ad, ad)

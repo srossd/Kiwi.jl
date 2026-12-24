@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 # expansion of ∏ 1/(1 - t^d) up to t^N
 function geometric(ds, N)

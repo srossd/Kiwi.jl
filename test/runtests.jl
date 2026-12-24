@@ -1,7 +1,7 @@
 using Test
-using Kiwi
+using LieKiwi
 
-@testset "Kiwi.jl" begin
+@testset "LieKiwi.jl" begin
     include("test_root_systems.jl")
     include("test_irreps.jl")
     include("test_characters.jl")

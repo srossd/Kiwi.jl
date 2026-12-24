@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 # Every irrep of `g` with Dynkin labels ≤ maxlab and dimension ≤ maxdim
 function _small_irreps(g, maxdim; maxlab = 2)

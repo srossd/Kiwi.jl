@@ -9,7 +9,7 @@ is `Rational{Int}` (whose arithmetic is overflow-checked), and `Rational{BigInt}
 `AffineCharge` are also available.
 
 ```@example prod
-using Kiwi
+using LieKiwi
 Y = U1(:Y; normalization = 3//5)      # GUT-normalized hypercharge
 q = U1Irrep(Y, -1//2)
 dynkin_index(q)                       # κ q² = 3/20
@@ -145,7 +145,7 @@ decompose(Irrep(SU(5), [0, 1, 0, 0]), eY)      # 10 = (3,2)_{1/6} ⊕ (3̄,1)_{-
 
 The tables of special maximal subalgebras of the exceptional algebras come from
 Slansky, Yamatsu (arXiv:1511.08771) and Kim et al., as compiled in LieART.  LieART
-uses the same Dynkin conventions as Kiwi:
+uses the same Dynkin conventions as LieKiwi:
 
 ```@example prod
 special_subalgebras(E_series(6))

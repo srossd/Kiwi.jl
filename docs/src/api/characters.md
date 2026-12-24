@@ -3,17 +3,17 @@
 ## Computing Characters
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["characters.jl"]
 Order = [:function]
-Filter = t -> t in [Kiwi.character, Kiwi.dimension, Kiwi.highest_weight, Kiwi.dominant_weights]
+Filter = t -> t in [LieKiwi.character, LieKiwi.dimension, LieKiwi.highest_weight, LieKiwi.dominant_weights]
 ```
 
 ## Dominant characters
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["core.jl"]
 Order = [:function]
-Filter = t -> t == Kiwi.dominant_character
+Filter = t -> t == LieKiwi.dominant_character
 ```

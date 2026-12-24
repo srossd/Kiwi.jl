@@ -16,7 +16,7 @@ Embedding
 ## u(1) and product functions
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["u1.jl", "products.jl", "flat_weights.jl"]
 Order = [:function]
 ```
@@ -24,7 +24,7 @@ Order = [:function]
 ## Plethysms on products
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["product_schur.jl"]
 Order = [:function]
 ```
@@ -32,7 +32,7 @@ Order = [:function]
 ## Branching
 
 ```@autodocs
-Modules = [Kiwi]
+Modules = [LieKiwi]
 Pages = ["branching.jl", "classical_branching.jl"]
 Order = [:function]
 ```

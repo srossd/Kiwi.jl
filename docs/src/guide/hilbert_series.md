@@ -9,7 +9,7 @@ multiplicities of the singlets in it are the *Hilbert series* of the ring of inv
 `plethystic_exp` takes a list of generators `V => degree` and a truncation degree:
 
 ```@example hs
-using Kiwi
+using LieKiwi
 a = adjoint_irrep(SU(3))
 s = plethystic_exp([a => 1]; up_to = 4)
 s[2], s[2] == symmetric_power(2, a)

@@ -1,5 +1,5 @@
 # Interface to TensorKit.  The functions are declared here; their methods live in the
-# package extensions ext/KiwiTensorKitSectorsExt.jl (sectors) and ext/KiwiTensorKitExt.jl
+# package extensions ext/LieKiwiTensorKitSectorsExt.jl (sectors) and ext/LieKiwiTensorKitExt.jl
 # (invariant tensors and their contraction).
 
 """
@@ -11,7 +11,7 @@ the irrep `r`.  `g` is a [`LieAlgebra`](@ref), a [`U1`](@ref) or a
 [`ProductAlgebra`](@ref), and `r` an irrep of one of these.
 
 For a simple algebra the sector's `Nsymbol`, `Fsymbol`, `Rsymbol`, `fusiontensor`, `dim`,
-`dual` and `frobenius_schur_phase` are Kiwi's [`nsymbol`](@ref), [`fsymbol`](@ref),
+`dual` and `frobenius_schur_phase` are LieKiwi's [`nsymbol`](@ref), [`fsymbol`](@ref),
 [`rsymbol`](@ref), [`fusion_tensor`](@ref), `dimension`, `conjugate` and
 [`onej`](@ref), in the lowering basis and with floating-point scalar type `T`.
 `Irrep(s)` converts back.  A u(1) sector carries any rational charge (the name and
@@ -99,7 +99,7 @@ function generator_tensor end
     f_tensor(g::LieAlgebra; T = Float64) -> TensorMap
 
 The Lie bracket `V_adj ← V_adj ⊗ V_adj`, `x ⊗ y ↦ [x, y]`; equal to
-[`generator_tensor`](@ref) of the adjoint, so `f * f' = h^∨ · id`.  It is `i fᵃᵇᶜ` written in Kiwi's
+[`generator_tensor`](@ref) of the adjoint, so `f * f' = h^∨ · id`.  It is `i fᵃᵇᶜ` written in LieKiwi's
 weight basis of the adjoint, in which its entries are real.  Needs TensorKit.
 """
 function f_tensor end

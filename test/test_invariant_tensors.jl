@@ -3,8 +3,8 @@
 module InvariantTensorTests
 
 using Test, LinearAlgebra
-import Kiwi
-using Kiwi: Irrep, SU, Sp, G_series, U1, ProductAlgebra, adjoint_irrep, conjugate,
+import LieKiwi
+using LieKiwi: Irrep, SU, Sp, G_series, U1, ProductAlgebra, adjoint_irrep, conjugate,
             dimension, quadratic_casimir, dynkin_index, dual_coxeter_number, nsymbol, onej, twoj,
             threej, generators, fusion_tensor, tensorkit_space, tensorkit_sector,
             fusion_vertex, invariant_vertex, cup_tensor, generator_tensor, f_tensor, d_tensor,
@@ -39,13 +39,13 @@ const qb = Irrep(SU(3), 0, 1)
         @test_throws ArgumentError fusion_vertex(o, o, o, 3)
         @test_throws ArgumentError fusion_vertex(q, q, q)        # not in the product
         @test_throws ArgumentError fusion_vertex(q, r2(1), q)
-        @test dim(tensorkit_space(Kiwi.tensor_product(o, o))) == 64
+        @test dim(tensorkit_space(LieKiwi.tensor_product(o, o))) == 64
         @test space(cup_tensor(q)) == (tensorkit_space(q) ⊗ tensorkit_space(qb) ← one(tensorkit_space(q)))
     end
 
     @testset "Generators, f and d" begin
         for r in (q, qb, o, Irrep(SU(3), 2, 1), r2(1 // 2), Irrep(Sp(4), 1, 0), Irrep(Sp(4), 0, 1),
-                  Irrep(G_series(2), 1, 0), Irrep(Kiwi.SO(7), 0, 0, 1))
+                  Irrep(G_series(2), 1, 0), Irrep(LieKiwi.SO(7), 0, 0, 1))
             g = r.algebra
             t = generator_tensor(r)
             f = f_tensor(g)
@@ -59,7 +59,7 @@ const qb = Irrep(SU(3), 0, 1)
             @tensor rhs[w; x y v] := t[w; x u] * t[u; y v] - t[w; y u] * t[u; x v]
             @test lhs ≈ rhs
             # the simple root vectors act as multiples of the Eᵢ
-            idx, s = Kiwi._simple_root_vectors(g, Float64)
+            idx, s = LieKiwi._simple_root_vectors(g, Float64)
             E = generators(r)[1]
             @test s[1] > 0
             @test all(i -> arr(t)[:, idx[i], :] ≈ s[i] * E[i], eachindex(idx))

@@ -1,7 +1,7 @@
 """
     AbstractLieAlgebra
 
-Supertype of all Lie algebras in Kiwi: simple algebras ([`LieAlgebra`](@ref)),
+Supertype of all Lie algebras in LieKiwi: simple algebras ([`LieAlgebra`](@ref)),
 abelian factors ([`U1`](@ref)) and direct sums ([`ProductAlgebra`](@ref)).
 """
 abstract type AbstractLieAlgebra end

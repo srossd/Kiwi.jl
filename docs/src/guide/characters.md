@@ -7,7 +7,7 @@ Characters provide the complete weight decomposition of a representation, giving
 Let's start with some SU(3) examples:
 
 ```@example su3chars
-using Kiwi
+using LieKiwi
 
 su3 = SU(3)
 fund = Irrep(su3, [1, 0])      # 3
@@ -47,7 +47,7 @@ char_adj[w]  # 2 (the zero weight has multiplicity 2 in the adjoint)
 For large representations, we can set `lazy=true` to compute multiplicities on demand without computing the full character:
 
 ```@example lazy
-using Kiwi
+using LieKiwi
 
 # Large E₆ representation: [1,0,1,1,0,1] has dimension 138,881,925
 e6 = E_series(6)

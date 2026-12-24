@@ -122,7 +122,7 @@ end
 """
     _highest_weight_vectors(Ma, Mb, c) -> (L, X, norms2)
 
-Basis of the highest-weight vectors of weight `c` in `V_a ⊗ V_b`, in Kiwi's
+Basis of the highest-weight vectors of weight `c` in `V_a ⊗ V_b`, in LieKiwi's
 multiplicity convention: columns of `X` (layout `L`).  Floating-point modules give
 orthonormal columns (`norms2` all one); exact modules give mutually orthogonal,
 unnormalised columns with squared norms `norms2`.
@@ -239,7 +239,7 @@ Mc_label(Ma, Mb, c) = "$(Ma.ws.irrep.dynkin_labels) ⊗ $(Mb.ws.irrep.dynkin_lab
 """
     Intertwiner{T}
 
-Basis of `Hom(V_c, V_a ⊗ V_b)` in Kiwi's convention, with its images of the weight
+Basis of `Hom(V_c, V_a ⊗ V_b)` in LieKiwi's convention, with its images of the weight
 spaces of `V_c` computed on demand.
 """
 struct Intertwiner{T}
@@ -379,7 +379,7 @@ end
 """
     intertwiner(a, b, c; basis = :lowering, T = Float64) -> Intertwiner
 
-Basis of `Hom(V_c, V_a ⊗ V_b)` in Kiwi's convention (cached).
+Basis of `Hom(V_c, V_a ⊗ V_b)` in LieKiwi's convention (cached).
 """
 function intertwiner(a::Irrep, b::Irrep, c::Irrep; basis::Symbol = :lowering, T::Type = Float64)
     key = (a.algebra, a.dynkin_labels, b.dynkin_labels, c.dynkin_labels, basis, T)

@@ -1,6 +1,6 @@
 # Recoupling Coefficients
 
-Kiwi computes explicit representation matrices, Clebsch–Gordan coefficients and
+LieKiwi computes explicit representation matrices, Clebsch–Gordan coefficients and
 recoupling symbols (F/6j, R, A, B, 1j, 2j, 3j) for every compact simple Lie
 algebra, including tensor products with outer multiplicity.  This page states
 the conventions precisely: individual coefficients are only meaningful together
@@ -9,7 +9,7 @@ with them.
 ## Quick tour
 
 ```@example rc
-using Kiwi
+using LieKiwi
 su3 = SU(3)
 a = Irrep(su3, 1, 1)                     # 8
 nsymbol(a, a, a)                         # 8 appears twice in 8 ⊗ 8
@@ -69,7 +69,7 @@ Gram–Schmidt orthonormalisation of the projections ``Π_K(v_a ⊗ f_j)``, take
 ``j = 1, 2, …`` in order and skipping those that depend on earlier ones.  So
 ``⟨X_μ, v_a ⊗ f_{j_μ}⟩ > 0``.  In the multiplicity-free case, the first nonzero
 coefficient of ``X`` along ``v_a ⊗ V_b(c − a)`` is positive.  For ``\mathfrak{su}(2)`` this is
-the Condon–Shortley convention ``⟨j_1 j_1; j_2\, (J − j_1) | J J⟩ > 0``, and Kiwi
+the Condon–Shortley convention ``⟨j_1 j_1; j_2\, (J − j_1) | J J⟩ > 0``, and LieKiwi
 reproduces the Racah formula.
 
 `fusion_tensor(a, b, c; sparse = true)` returns the same coefficients as a sparse
@@ -86,7 +86,7 @@ Both follow TensorKitSectors.jl:
   ```
 * ``R^{ab}_c[μ, ν] = \sum_{ij} C^{ba}_c[j,i,1,ν]\, C^{ab}_c[i,j,1,μ]``.
 
-Kiwi evaluates these contractions on highest-weight vectors (index 1), without
+LieKiwi evaluates these contractions on highest-weight vectors (index 1), without
 forming the full Clebsch–Gordan tensors.  For ``\mathfrak{su}(2)``,
 ```math
 F^{j_1 j_2 j_3}_j[j_{12}, j_{23}] = (-1)^{j_1+j_2+j_3+j}\sqrt{(2j_{12}+1)(2j_{23}+1)}
@@ -112,7 +112,7 @@ F^{j_1 j_2 j_3}_j[j_{12}, j_{23}] = (-1)^{j_1+j_2+j_3+j}\sqrt{(2j_{12}+1)(2j_{23
   ``(a\,b\,c)[i,j,k,μ] = \sum_m C^{ab}_{\bar c}[i,j,m,μ]\, Z_c[k,m] / \sqrt{\dim c}``
   ([`threej`](@ref)) is an invariant of ``V_a ⊗ V_b ⊗ V_c`` normalised to
   ``\sum |·|^2 = 1``.  For ``\mathfrak{su}(2)`` it is related to Wigner's symbol by
-  ``\begin{pmatrix} j_1 & j_2 & j_3 \\ m_1 & m_2 & m_3 \end{pmatrix}_{\text{Wigner}} = (-1)^{j_1-j_2-j_3}\,(j_1\,j_2\,j_3)_{\text{Kiwi}}``.
+  ``\begin{pmatrix} j_1 & j_2 & j_3 \\ m_1 & m_2 & m_3 \end{pmatrix}_{\text{Wigner}} = (-1)^{j_1-j_2-j_3}\,(j_1\,j_2\,j_3)_{\text{LieKiwi}}``.
 
 ## Exact values and the rational gauge
 
@@ -156,7 +156,7 @@ The 1j symbol `onej(a)` is a sign computed once, exactly, and cached per irrep.
 
 ### Prime fields
 
-The same code runs over `Kiwi.Fp{P}` (``P < 2^{62}`` prime), returning the residues of
+The same code runs over `LieKiwi.Fp{P}` (``P < 2^{62}`` prime), returning the residues of
 the raw rational data.  Every choice the construction makes (the basis of each weight
 space, and the projections that fix each multiplicity basis) is decided modulo the
 reference prime ``2^{61} − 1`` and reused for every other prime.  So all primes reduce
@@ -164,13 +164,13 @@ the same rational numbers.  A prime that divides one of the Gram determinants
 involved raises an error instead of returning residues of a different gauge.
 
 ```@example rc
-P = Kiwi.Fp{2305843009213693951}                    # 2⁶¹ − 1
+P = LieKiwi.Fp{2305843009213693951}                    # 2⁶¹ − 1
 fsymbol(a, a, a, a, a, a; T = P, normalized = false).F[1, 1, 1, 1]
 ```
 
 ## 9j symbols and diagrams
 
-Any closed network of invariant tensors can be evaluated by recoupling: Kiwi expands it in fusion
+Any closed network of invariant tensors can be evaluated by recoupling: LieKiwi expands it in fusion
 trees and only uses the symbols above.  [`ninej`](@ref) returns the unitary 9j recoupling
 coefficient, with one index per vertex for the multiplicity labels:
 
@@ -228,14 +228,14 @@ F- and R-symbols and fusion tensors keep the channels described under *Conventio
 
 ### Cost
 
-The cost grows with the number of legs that are open at the same time.  Kiwi orders the vertices
+The cost grows with the number of legs that are open at the same time.  LieKiwi orders the vertices
 to keep this small.  Exact arithmetic is slower than `Float64` mostly through the modules
 of the intermediate irreps.
 
 ## TensorKit
 
 [TensorKit.jl](https://github.com/QuantumKitHub/TensorKit.jl) contracts tensors with a symmetry, using
-only N-, F- and R-symbols.  Kiwi supplies these for any compact simple Lie algebra, u(1) factors
+only N-, F- and R-symbols.  LieKiwi supplies these for any compact simple Lie algebra, u(1) factors
 and products, together with constructors for the invariant tensors themselves.  This covers
 what the evaluator of the previous section does not: diagrams with open legs, vertices that are
 arbitrary invariant tensors, and tensors that are not built from single invariants.  The functions
@@ -245,9 +245,9 @@ Both packages export the names `Irrep`, `SU`, `U1Irrep`, `Rep`, `⊗`, `⊠`, `�
 others.  Say which ones you want:
 
 ```julia
-using Kiwi, TensorKit
-using Kiwi: Irrep, SU
-using TensorKit: ⊗, ⊠        # these also work on Kiwi's irreps
+using LieKiwi, TensorKit
+using LieKiwi: Irrep, SU
+using TensorKit: ⊗, ⊠        # these also work on LieKiwi's irreps
 ```
 
 ### Invariant tensors
@@ -263,7 +263,7 @@ These return TensorKit `TensorMap`s, for use with `@tensor`:
 | [`f_tensor`](@ref)`(g)`, [`d_tensor`](@ref)`(g)` | ``V_{adj} ← V_{adj} ⊗ V_{adj}`` | ``i f^{abc}``, ``d^{abc}`` |
 
 The generators are normalized as usual, ``T^a T^a = C_2`` and ``\operatorname{tr} T^a T^b = I_2 δ^{ab}``,
-in Kiwi's weight basis of the adjoint:
+in LieKiwi's weight basis of the adjoint:
 
 ```julia
 t, f = generator_tensor(Irrep(SU(3), 1, 0)), f_tensor(SU(3))
@@ -291,10 +291,10 @@ contract_diagram([(:x, :a, :b) => 1, (:y, :a, :b) => 1], (x = o, y = o, a = q, b
   a `BigFloat` tensor on a `Float64` sector is recoupled in `Float64`.  `@tensor` contractions
   work, but TensorKit 0.17 cannot convert `BigFloat` tensors with three or more legs on one side
   to plain arrays.
-* Kiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
+* LieKiwi and TensorKit both cache symbols by type, not by precision.  Call `setprecision` before
   the first `BigFloat` computation, not in between.
 * TensorKit's algorithms assume unitary F-symbols, so exact and prime-field scalars are only
-  available for closed diagrams, through Kiwi's own evaluator.
+  available for closed diagrams, through LieKiwi's own evaluator.
 * The first contraction for a given algebra takes tens of seconds to compile.
 * In your own `@tensor` expressions the contraction order matters: avoid outer products and keep
   few legs open.  `contract_diagram` chooses a good order.
@@ -333,7 +333,7 @@ complete one on every weight space it has; [`irrep_module`](@ref),
 The floating-point lowering basis is the Gram–Schmidt orthonormalisation of a fixed,
 often badly conditioned family of candidates, and a weight space is computed from the
 ones above it.  Running that recursion directly in the canonical basis amplifies
-rounding error at every depth.  Kiwi instead runs it in a well-conditioned auxiliary
+rounding error at every depth.  LieKiwi instead runs it in a well-conditioned auxiliary
 orthonormal basis of each weight space (the eigenbasis of the candidates' Gram
 matrix) and obtains the canonical basis by one orthogonal rotation per weight space.
 The basis is the same; only the rounding differs.  Against 256-bit references, the
@@ -343,7 +343,7 @@ digits use `T = BigFloat`; for exact values, `T = Rational{BigInt}`.
 
 Each construction step involves only small dense matrices.  On a busy machine,
 multithreaded BLAS can make these much slower than a single thread (20× in one
-measurement on an oversubscribed 16-core machine).  If Kiwi runs alongside other
+measurement on an oversubscribed 16-core machine).  If LieKiwi runs alongside other
 jobs, set `BLAS.set_num_threads(1)` (or `OPENBLAS_NUM_THREADS=1`).
 
 ### On-disk cache
@@ -360,7 +360,7 @@ clear_disk_cache!()             # delete the cached files
 ```
 
 The default directory is a scratch space in the Julia depot, overridable with the
-`KIWI_CACHE_DIR` environment variable.  Entries are keyed by the algebra, the Dynkin
+`LIEKIWI_CACHE_DIR` environment variable.  Entries are keyed by the algebra, the Dynkin
 labels, the basis and the scalar type, together with a format version that is
 bumped whenever a convention changes, so stale entries are never mixed with new
 ones.  Writes are atomic, so several processes can share a directory.

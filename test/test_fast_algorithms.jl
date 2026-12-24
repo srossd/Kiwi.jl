@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 # Dimension of a Schur functor applied to a d-dimensional space (hook-content formula)
 function schur_dim(d::Integer, parts::Vector{Int})
@@ -46,7 +46,7 @@ rep_dim(R) = sum(big(dimension(ir)) * m for (ir, m) in R.components; init = big(
                        (E_series(8), [0, 0, 0, 0, 0, 0, 2, 0])]
             doms, mults = dominant_character(g, l)
             @test doms[1] == l && mults[1] == 1
-            total = sum(big(m) * Kiwi._orbit_size(Kiwi.algebra_data(g), μ) for (μ, m) in zip(doms, mults))
+            total = sum(big(m) * LieKiwi._orbit_size(LieKiwi.algebra_data(g), μ) for (μ, m) in zip(doms, mults))
             @test total == dimension(Irrep(g, l))
             # agrees with the full character
             if dimension(Irrep(g, l)) < 200_000
@@ -176,11 +176,11 @@ rep_dim(R) = sum(big(dimension(ir)) * m for (ir, m) in R.components; init = big(
     end
 
     @testset "Multi-modular arithmetic" begin
-        T = Kiwi._exact_int_type(300)
+        T = LieKiwi._exact_int_type(300)
         a = big(3)^100 - big(7)^50
         b = -(big(5)^50) + 12345
         x = T(a) * T(b) + T(b) - T(a)
-        @test Kiwi._to_bigint(x) == a * b + b - a
-        @test Kiwi._to_bigint(-T(a)) == -a
+        @test LieKiwi._to_bigint(x) == a * b + b - a
+        @test LieKiwi._to_bigint(-T(a)) == -a
     end
 end

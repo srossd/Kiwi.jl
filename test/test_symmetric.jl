@@ -1,5 +1,5 @@
 using Test
-using Kiwi
+using LieKiwi
 
 @testset "Symmetric Group" begin
     

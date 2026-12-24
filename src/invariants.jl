@@ -58,7 +58,7 @@ The cubic (perturbative gauge) anomaly coefficient `A(R)`, defined by
 under conjugation, and additive in direct sums.
 
 Only su(N) with N ≥ 3 has a cubic invariant (`d^{abc}`); for every other simple
-algebra the anomaly vanishes identically.  The exception is so(6) ≅ su(4): Kiwi
+algebra the anomaly vanishes identically.  The exception is so(6) ≅ su(4): LieKiwi
 identifies the nodes (1, 2, 3) of `D_3` with the nodes (2, 1, 3) of `A_3`, so the
 spinor `Irrep(D_3, [0, 1, 0])` is the 4 of su(4), with `A = 1`.
 

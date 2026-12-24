@@ -1,7 +1,7 @@
 # Explicit irreducible modules: weight-space bases and the matrices of the Chevalley
 # generators Eᵢ, Fᵢ (simple roots only) between neighbouring weight spaces.
 #
-# Conventions (the "Kiwi basis", `basis = :lowering`)
+# Conventions (the "LieKiwi basis", `basis = :lowering`)
 # ---------------------------------------------------
 # * Weights of V(λ) are ordered by depth (the height of λ − μ), and within a depth
 #   by decreasing Dynkin labels (lexicographically).  The highest weight comes first.
@@ -24,7 +24,7 @@
 """
     WeightStructure
 
-Weights of an irrep with multiplicities, in Kiwi's canonical order, and the
+Weights of an irrep with multiplicities, in LieKiwi's canonical order, and the
 neighbour tables `up[i, k]` / `down[i, k]` giving the index of `wₖ ± αᵢ` (or 0).
 """
 struct WeightStructure
@@ -351,7 +351,7 @@ end
 
 Explicit module for `rep` with matrices of the simple-root generators.
 
-* `basis = :lowering` — Kiwi's basis (see the conventions at the top of
+* `basis = :lowering` — LieKiwi's basis (see the conventions at the top of
   `recoupling/modules.jl`), for every simple Lie algebra.
 * `basis = :gelfand_tsetlin` — the Gelfand–Tsetlin basis (su(N) only).
 

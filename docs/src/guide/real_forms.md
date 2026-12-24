@@ -9,7 +9,7 @@ representations, and complex conjugation.
 ## Classification
 
 ```@example rf
-using Kiwi
+using LieKiwi
 real_forms(SU(4))
 ```
 
@@ -118,7 +118,7 @@ conjugate edges are those between two groups of vertices, one of which is then t
 complex-conjugated one.  Other diagrams, like the one above, are invariant only under K.
 
 For this reason such diagrams are not evaluated with fusion trees, nor with TensorKit, whose
-dagger refers to the compact form.  Kiwi contracts explicit arrays, whose size grows with the
+dagger refers to the compact form.  LieKiwi contracts explicit arrays, whose size grows with the
 dimensions of the irreps.  Closed diagrams can still be computed exactly:
 
 ```@example rf

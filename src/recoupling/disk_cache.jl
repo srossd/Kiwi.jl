@@ -18,8 +18,7 @@ const _DISK_CACHE_ON = Ref(false)
 const _DISK_CACHE_DIR = Ref{String}("")
 
 _default_disk_cache_dir() =
-    get(ENV, "KIWI_CACHE_DIR", get(ENV, "KIWI_SIXJ_CACHE_DIR",
-        joinpath(first(DEPOT_PATH), "scratchspaces", "kiwi-recoupling")))
+    get(ENV, "LIEKIWI_CACHE_DIR", joinpath(first(DEPOT_PATH), "scratchspaces", "liekiwi-recoupling"))
 
 """
     enable_disk_cache!(; dir = <default>) -> String
@@ -27,7 +26,7 @@ _default_disk_cache_dir() =
 Turn on the persistent on-disk cache of recoupling symbols ([`fsymbol`](@ref),
 [`rsymbol`](@ref), for every scalar type and basis) under `dir`, created if needed.
 The default directory is a scratch space in the Julia depot, overridable with the
-`KIWI_CACHE_DIR` environment variable.  The cache is off by default; several processes
+`LIEKIWI_CACHE_DIR` environment variable.  The cache is off by default; several processes
 may share a directory.  Returns the directory.
 
 See also [`disable_disk_cache!`](@ref), [`clear_disk_cache!`](@ref),
@@ -78,6 +77,7 @@ _algebra_key(g::LieAlgebra) = string(g.series, g.rank)
 
 function _disk_key(kind::Symbol, g::LieAlgebra, labels, basis::Symbol, ::Type{T}) where {T}
     io = IOBuffer()
+    # "kiwi-v" predates the rename to LieKiwi; changing it would invalidate every entry
     print(io, "kiwi-v", _DISK_CACHE_FORMAT, "|", kind, "|", _algebra_key(g))
     for λ in labels
         print(io, "|", join(λ, ","))

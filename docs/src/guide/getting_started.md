@@ -2,17 +2,17 @@
 
 ## Installation
 
-Kiwi.jl is not yet registered; install it from GitHub with Julia's package manager:
+LieKiwi.jl is not yet registered; install it from GitHub with Julia's package manager:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/srossd/Kiwi.jl")
+Pkg.add(url = "https://github.com/srossd/LieKiwi.jl")
 ```
 
 ## Basic Usage
 
 ```@example reps
-using Kiwi
+using LieKiwi
 
 # Create a Lie algebra
 SU3 = SU(3)
@@ -29,7 +29,7 @@ println("\tIndex:     ", dynkin_index(fund))
 
 ### Lie Algebras
 
-Kiwi.jl supports all classical and exceptional simple Lie algebras:
+LieKiwi.jl supports all classical and exceptional simple Lie algebras:
 - **A series**: SU(n+1)
 - **B series**: SO(2n+1)
 - **C series**: Sp(2n)
