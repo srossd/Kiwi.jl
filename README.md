@@ -94,6 +94,24 @@ Embeddings come from several sources:
 - the subalgebra defined by a representation (`embedding_from_rep`) and the principal su(2) (`principal_embedding`);
 - diagonal embeddings, block-diagonal products and compositions (`e2 ∘ e1`).
 
+### Hilbert series
+
+```julia
+hilbert_series([Irrep(SU(2), [6]) => 1]; up_to = 30, method = :torus)   # invariants of the binary sextic
+s = hilbert_series([adjoint_irrep(SU(3)) => 1]; up_to = 8)
+plethystic_log(s)                               # t^2 + t^3 + O(t^9): the generators
+rational_hilbert_series(s)                      # 1 / ((1 - t^2) (1 - t^3))
+
+G = SU(3) × SU(2) × SU(2)                       # SQCD: 3 colours, 2 flavours
+Q, Qt = G([1, 0], [1], [0]), G([0, 1], [0], [1])
+s = hilbert_series([Q => (1, 1), Qt => (1, -1)]; up_to = 6, over = SU(3))
+plethystic_log(s)                               # (([1], [1])) t^2 + O(total degree 7): the mesons
+```
+
+`plethystic_exp` gives the whole symmetric (or, for fermions, exterior) algebra of a graded
+representation as a truncated series of representations.  `hilbert_series` also takes a
+`covariant`.
+
 ### Recoupling coefficients
 
 You can get explicit representation matrices, Clebsch–Gordan coefficients and

@@ -49,6 +49,11 @@ export RealForm, real_forms, complexification, maximal_compact, k_embedding
 export real_rank, is_compact, is_split, satake_diagram, cartan_decomposition
 export cartan_involution, conjugation_map, hermitian_form, reality_type, real_structure
 
+# Graded series, plethystic exponentials and Hilbert series
+export GradedSeries, degree_bound, gradings, coefficients
+export plethystic_exp, plethystic_log, graded_generators, invariants, hilbert_series
+export RationalHilbertSeries, rational_hilbert_series, verified_to, is_palindromic
+
 # Explicit modules and recoupling coefficients
 export irrep_module, generators, basis_weights, gt_patterns, clear_recoupling_cache!
 export intertwiner, fusion_tensor
@@ -78,6 +83,8 @@ include("u1.jl")
 include("products.jl")
 include("flat_weights.jl")
 include("product_schur.jl")
+include("graded_series.jl")
+include("hilbert_series.jl")
 include("branching.jl")
 include("classical_branching.jl")
 include("real_forms.jl")

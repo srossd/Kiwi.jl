@@ -101,7 +101,7 @@ Compute the dimension of a (possibly reducible) representation.
 This is the sum of dimensions of all component irreps, weighted by their multiplicities.
 """
 function dimension(rep::Rep)
-    return sum(dimension(irrep) * mult for (irrep, mult) in rep.components)
+    return sum((dimension(irrep) * mult for (irrep, mult) in rep.components); init = 0)
 end
 
 """

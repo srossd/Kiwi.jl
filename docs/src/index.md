@@ -11,6 +11,7 @@ representations:
 - characters, tensor products, plethysms and Weyl groups;
 - products of simple algebras with u(1) factors;
 - branching rules to regular and special subalgebras, with a plethysm method for su(N), so(N) and sp(N);
+- plethystic exponentials and logarithms, and Hilbert series of invariants and covariants;
 - real forms: classification, K-types, reality of representations and complex conjugation;
 - explicit representation matrices, Clebsch–Gordan coefficients and recoupling
   symbols (F, R, 1j, 2j, 3j) for every compact simple Lie algebra;
@@ -63,6 +64,7 @@ Pages = [
     "guide/tensor_products.md",
     "guide/weyl_groups.md",
     "guide/products_branching.md",
+    "guide/hilbert_series.md",
     "guide/recoupling.md",
     "guide/real_forms.md",
 ]
