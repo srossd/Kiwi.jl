@@ -4,6 +4,7 @@
 
 # LieKiwi.jl
 
+[![CI](https://github.com/srossd/LieKiwi.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/srossd/LieKiwi.jl/actions/workflows/CI.yml)
 [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://srossd.github.io/LieKiwi.jl/)
 
 A Julia package for the representation theory of Lie algebras.  LieKiwi covers
