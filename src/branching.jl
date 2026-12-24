@@ -241,14 +241,14 @@ function _adjoint_pieces(G::AbstractLieAlgebra)
     return out
 end
 
+# the adjoint of the source as a representation of the target
+_adjoint_branching(e::Embedding) =
+    sum(A -> _decompose(e.source isa ProductAlgebra ? A : A.factors[1], e; check = true), _adjoint_pieces(e.source))
+
 function _validate(e::Embedding)
     G = _as_product(e.source)
     H = _as_product(e.target)
-    total = ProductRep(H)
-    for A in _adjoint_pieces(G)
-        R = e.source isa ProductAlgebra ? A : A.factors[1]
-        total = total + _decompose(R, e; check = true)
-    end
+    total = _adjoint_branching(e)
     for A in _adjoint_pieces(H)
         is_trivial(A) && continue
         total[A] >= 1 || error("The adjoint of $G does not contain the adjoint $A of $H: not a valid embedding")

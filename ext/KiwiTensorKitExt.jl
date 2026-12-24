@@ -141,14 +141,10 @@ function _vertex_tensors(D, n, μ, T)
 end
 
 function Kiwi._contract_with_tensorkit(D::Kiwi._Diagram, coefficients, open, T::Type)
-    second_ends = [x for v in D.vertices for (x, second) in v if second]
-    outer = D.edges[setdiff(eachindex(D.edges), second_ends)]
-    legs = open === nothing ? outer : collect(Any, open)
-    (issetequal(legs, outer) && allunique(legs)) ||
-        throw(ArgumentError("`open` must list the labels that appear once: $(join(repr.(outer), ", "))"))
+    legs = Kiwi._open_edges(D, open)
 
     # labels for ncon: the number of a contracted edge, and −1, −2, … for the open legs
-    label = [(i = findfirst(isequal(x), legs); i === nothing ? n : -i) for (n, x) in enumerate(D.edges)]
+    label = [(i = findfirst(==(x), legs); i === nothing ? x : -i) for x in eachindex(D.edges)]
     network = [[label[x] for (x, _) in v] for v in D.vertices]
     cost = Dict(label[x] => Float64(Kiwi.dimension(r)) for (x, r) in enumerate(D.irreps))
 

@@ -4,7 +4,7 @@
 
 ```@docs
 irrep_module
-generators
+generators(::Irrep)
 basis_weights
 gt_patterns
 ```

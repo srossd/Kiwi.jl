@@ -23,6 +23,7 @@ makedocs(
             "Weyl Groups" => "guide/weyl_groups.md",
             "Products and Branching" => "guide/products_branching.md",
             "Recoupling Coefficients" => "guide/recoupling.md",
+            "Real Forms" => "guide/real_forms.md",
         ],
         "API Reference" => [
             "Types" => "api/types.md",
@@ -33,6 +34,7 @@ makedocs(
             "Weyl Groups" => "api/weyl.md",
             "Products and Branching" => "api/products.md",
             "Recoupling" => "api/recoupling.md",
+            "Real Forms" => "api/real_forms.md",
         ],
     ],
 )
